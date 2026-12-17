@@ -68,10 +68,14 @@
              panel. Android XR's OpenXR apps must start in
              FULL_SPACE_UNMANAGED; Google documents the property on
              <application>, so on the activity, which leaves the launcher a
-             panel, is unverified (docs/aura-xr.md, Hybrid launch). -->
+             panel, is unverified (docs/aura-xr.md, Hybrid launch). Its own
+             task affinity: the panel starts it with NEW_TASK and then calls
+             finishAndRemoveTask(), which in a shared task would take the
+             game down with it. -->
         <activity
             android:name="dev.melee.MeleeXrActivity"
             android:process=":xr"
+            android:taskAffinity="dev.melee.game.xr"
             android:launchMode="singleTask"
             android:exported="true"
             android:screenOrientation="landscape"

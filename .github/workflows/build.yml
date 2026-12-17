@@ -16,7 +16,7 @@ name: Build
 # Android XR manifest overlay (docs/aura-xr.md).
 on:
   push:
-    branches: [main]
+    branches: [main, aura]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -36,6 +36,11 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+# The releases the updater looks in (CMakeLists.txt): this repository's, so
+# a fork's builds update from the fork.
+env:
+  MELEE_UPDATE_REPO: ${{ github.repository }}
 
 jobs:
   quest:
@@ -97,8 +102,6 @@ jobs:
       - name: Build APK
         env:
           MELEE_XR: '1'
-          # The releases the updater looks in (CMakeLists.txt): this repo's.
-          MELEE_UPDATE_REPO: ${{ github.repository }}
           MELEE_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           MELEE_KEYSTORE_BASE64: ${{ secrets.MELEE_KEYSTORE_BASE64 }}
           MELEE_KEYSTORE_PASSWORD: ${{ secrets.MELEE_KEYSTORE_PASSWORD }}
@@ -140,7 +143,8 @@ jobs:
     name: Aura APK
     # The XREAL Aura (Android XR) APK (docs/aura-xr.md): the Quest job's
     # native build with the Aura manifest overlay. A job of its own, so an
-    # Aura failure never holds up the Quest APK. It runs beside the Quest
+    # Aura failure never holds up the Quest artifact (a tagged release does
+    # wait for it: the release publishes the Aura APK too). It runs beside the Quest
     # job, so without a ccache of its own yet it starts from the Quest job's
     # last saved one (the same compile).
     runs-on: ubuntu-24.04
@@ -194,8 +198,6 @@ jobs:
           # rather than fail; never for a release, whose APK the updater must
           # be able to install over the last one.
           MELEE_SIGN_FALLBACK: ${{ github.ref_type != 'tag' && 'throwaway' || '' }}
-          # The releases the updater looks in (CMakeLists.txt): this repo's.
-          MELEE_UPDATE_REPO: ${{ github.repository }}
           MELEE_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           MELEE_KEYSTORE_BASE64: ${{ secrets.MELEE_KEYSTORE_BASE64 }}
           MELEE_KEYSTORE_PASSWORD: ${{ secrets.MELEE_KEYSTORE_PASSWORD }}
