@@ -348,7 +348,9 @@ static uint32_t pending_pipelines() {
  * preference. pc_launcher_configure pins those to their defaults. The
  * updater takes the Quest's own APK (Xelee-Quest-arm64.apk). Its
  * own rows (.quest-only) are the eyes' resolution, SpaceWarp and foveation, which
- * pc_launcher_configure hands the immersive game's XR session. */
+ * pc_launcher_configure hands the immersive game's XR session. The XREAL
+ * Aura's build (pc_settings_aura) is laid out as the Quest's, plus an aura
+ * class that hides what it can't do (.no-aura), and takes its own APK. */
 #if defined(__ANDROID__) && defined(AURORA_ENABLE_OPENXR)
 constexpr const char* platform_class = "quest";
 constexpr bool has_updater = true;
@@ -359,6 +361,26 @@ constexpr bool has_updater = true;
 constexpr const char* platform_class = "desktop";
 constexpr bool has_updater = true;
 #endif
+/* The XREAL Aura's build (pc_xr_device_aura). Its launcher hides SpaceWarp
+ * (untested there), Stage shadow (dark, so unseen on its additive display)
+ * and Lighting (Roomtone needs the Quest's passthrough cameras), so both of
+ * its processes run with them off, whatever launcher.cfg holds, as the Quest
+ * pins its hidden rows. AURORA_XR_APPSW and AURORA_XR_SURFACE_SHADOW still
+ * turn the first two on. */
+static bool aura_device() {
+#if defined(__ANDROID__) && defined(AURORA_ENABLE_OPENXR)
+    return pc_xr_device_aura() != 0;
+#else
+    return false;
+#endif
+}
+static void pin_aura(launcher::Preferences& p) {
+    if (!aura_device())
+        return;
+    p.xr_spacewarp = false;
+    p.xr_shadow = false;
+    p.xr_lighting = 0;
+}
 #if defined(__APPLE__) && TARGET_OS_IPHONE
 constexpr const char* disc_note =
     "Use Choose Disc, or place a disc image in Files > On My iPhone > Melee.";
@@ -367,6 +389,10 @@ constexpr const char* disc_note = "Use Choose Disc to pick a disc image.";
 #else
 constexpr const char* disc_note = "Drop a disc image here, or use Choose Disc.";
 #endif
+/* The XREAL Aura has no controllers: fights need a gamepad. */
+constexpr const char* aura_disc_note =
+    "Use Choose Disc to pick a disc image. Pair a Bluetooth gamepad to fight; "
+    "your hands point, pinch and place the stage.";
 /* Melee colours the menu frame after the entry under the cursor. */
 constexpr const char* themes[] = {"play", "choose", "verify", "settings", "quit"};
 
@@ -1428,16 +1454,21 @@ public:
         // Focus does not bubble; the capture pass still reaches the document.
         document->AddEventListener(Rml::EventId::Focus, this, true);
         document->AddEventListener(Rml::EventId::Mousemove, this);
-        /* MELEE_LAUNCHER_PLATFORM=desktop|mobile|quest lays the launcher out
-         * as another platform does, to check a phone's or the Quest panel's
-         * from a desktop. Only the layout follows it. */
+        /* MELEE_LAUNCHER_PLATFORM=desktop|mobile|quest|aura lays the launcher
+         * out as another platform does, to check a phone's or a headset
+         * panel's from a desktop. Only the layout follows it. The Aura is the
+         * Quest's layout plus the aura class. */
         const char* platform = std::getenv("MELEE_LAUNCHER_PLATFORM");
+        const bool aura = pc_settings_aura();
         document->SetClass("desktop", false);  // launcher.rml's default
-        document->SetClass(platform && *platform ? platform : platform_class, true);
+        const char* layout = platform && *platform ? platform : platform_class;
+        document->SetClass(aura ? "quest" : layout, true);
+        if (aura)
+            document->SetClass("aura", true);
         document->Show();
         text("app-version", pc::get_app_version());
         text("check-status", "Current version: " + pc::get_app_version());
-        text("disc-note", disc_note);
+        text("disc-note", aura ? aura_disc_note : disc_note);
         // Send logs only where a log drop is compiled in (XELEE_LOGS_URL) or
         // set (MELEE_LOGS_URL): without one, Send could only save them.
         if (!pc::log_report::can_upload())
@@ -1879,6 +1910,7 @@ extern "C" void pc_launcher_configure(AuroraConfig* config) {
     prefs.filter_mode = defaults.filter_mode;
     prefs.fps = defaults.fps;
     prefs.free_camera = defaults.free_camera;
+    pin_aura(prefs);
 #endif
     pc_net_set_input_delay(prefs.net_delay);
     if (prefs.install_id == 0) {
@@ -2951,7 +2983,7 @@ extern "C" void pc_settings_set_graphics(const PcGraphicsSettings* s) {
     // a fight to compile them as it drew).
     if (s->xr_resolution != prefs.xr_resolution)
         aurora_xr_set_eye_scale(s->xr_resolution / 100.0f);
-    if (s->xr_shadow != prefs.xr_shadow)
+    if (s->xr_shadow != prefs.xr_shadow && !aura_device())
         aurora_xr_set_stage_shadow(s->xr_shadow);
 #endif
     prefs.xr_resolution = s->xr_resolution;
@@ -2959,15 +2991,24 @@ extern "C" void pc_settings_set_graphics(const PcGraphicsSettings* s) {
     prefs.xr_foveation = std::clamp(s->xr_foveation, 0, 3);
     prefs.xr_shadow = s->xr_shadow;
     prefs.xr_lighting = s->xr_lighting;
+    pin_aura(prefs);
     std::string error;
     if (!launcher::save_preferences(config_path, prefs, error))
         SDL_Log("settings: not saved: %s", error.c_str());
 }
 extern "C" bool pc_settings_quest(void) {
     /* MELEE_LAUNCHER_PLATFORM=quest shows the Quest's rows on a desktop, as
-     * it lays the launcher out. */
+     * it lays the launcher out; the Aura has them too. */
     const char* platform = std::getenv("MELEE_LAUNCHER_PLATFORM");
-    return std::strcmp(platform != nullptr && *platform ? platform : platform_class, "quest") == 0;
+    const char* layout = platform != nullptr && *platform ? platform : platform_class;
+    return std::strcmp(layout, "quest") == 0 || pc_settings_aura();
+}
+extern "C" bool pc_settings_aura(void) {
+    /* MELEE_LAUNCHER_PLATFORM=aura shows the Aura's rows on a desktop. */
+    const char* platform = std::getenv("MELEE_LAUNCHER_PLATFORM");
+    if (platform != nullptr && *platform)
+        return std::strcmp(platform, "aura") == 0;
+    return aura_device();
 }
 extern "C" const char* pc_settings_filter_name(int mode) {
     return filter_name(mode);

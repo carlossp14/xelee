@@ -22,6 +22,7 @@
 #include <TargetConditionals.h>
 #endif
 #if defined(__ANDROID__)
+#include "android_hooks.h"
 #include <sys/system_properties.h>
 #endif
 #if !defined(_WIN32)
@@ -53,7 +54,7 @@ std::string endpoint() {
 
 const char* platform_name() {
 #if defined(__ANDROID__) && defined(AURORA_ENABLE_OPENXR)
-    return "quest";
+    return pc_xr_device_aura() ? "aura" : "quest"; // one XR library, two headsets
 #elif defined(__ANDROID__)
     return "android";
 #elif defined(__APPLE__) && TARGET_OS_IPHONE

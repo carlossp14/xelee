@@ -927,6 +927,12 @@ MELEE_EXPORT int main(int argc, char* argv[]) {
      * launcher inside the headset, so an immersive start with no disc goes
      * back to the panel instead. */
     const bool xr_activity = pc_android_is_xr_activity();
+    if (pc_xr_device_aura()) {
+        /* The XREAL Aura's overlay (docs/aura-xr.md): the Java side's
+         * MELEE_XR_DEVICE reached us. The Quest logs nothing here. */
+        pc_log_line("xr: XREAL Aura build (MELEE_XR_DEVICE=aura), the %s",
+                    xr_activity ? "game" : "panel");
+    }
     if (xr_activity && disc == NULL) {
         pc_log_line("xr: no disc for the immersive activity; returning to the launcher panel");
         pc_android_launch_panel();

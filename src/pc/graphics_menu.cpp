@@ -160,6 +160,10 @@ Row calibrate() {
 }
 
 std::vector<Row> quest_rows() {
+    /* The XREAL Aura: no SpaceWarp (untested there), stage shadow (unseen on
+     * its additive display) or Roomtone (no cameras), as in the launcher;
+     * pc_launcher_configure keeps them off. */
+    const bool aura = pc_settings_aura();
     std::vector<Row> v;
     Row res = choice("PICTURE", "Resolution",
                      "How sharp the headset renders, against its recommended size. Dynamic follows the load.",
@@ -170,7 +174,8 @@ std::vector<Row> quest_rows() {
                     "The headset makes every other frame from the game's motion, smooth at 120 Hz.",
                     &PcGraphicsSettings::xr_spacewarp);
     sw.pending = [] { return s_g.xr_spacewarp != s_launch.xr_spacewarp; };
-    v.push_back(sw);
+    if (!aura)
+        v.push_back(sw);
     Row fov = choice(nullptr, "Foveated rendering (FFR)",
                      "The edges of each eye drawn at a lower resolution, leaving the GPU more room.",
                      &PcGraphicsSettings::xr_foveation, {0, 1, 2, 3}, {"Off", "Low", "Medium", "High"});
@@ -178,6 +183,8 @@ std::vector<Row> quest_rows() {
     v.push_back(fov);
     v.push_back(toggle(nullptr, "Custom HD textures", "Load replacement textures from the textures folder.",
                        &PcGraphicsSettings::custom_textures));
+    if (aura)
+        return v;
     Row shadow = toggle("ROOM", "Stage shadow", "A soft shadow under the stage on the table it sits over.",
                         &PcGraphicsSettings::xr_shadow);
     v.push_back(shadow);

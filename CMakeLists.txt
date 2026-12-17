@@ -114,6 +114,17 @@ if (NOT "${XELEENET_URL}" STREQUAL "")
     message(STATUS "melee: XeleeNet service ${XELEENET_URL}")
 endif ()
 
+# The GitHub repository whose releases the updater offers (src/pc/updater.cpp),
+# owner/name: ours, or MELEE_UPDATE_REPO at configure time (CI: the repository
+# it builds from, so a fork's builds update from the fork).
+melee_env_url(MELEE_UPDATE_REPO "rhythmerc/xelee" "The updater's GitHub releases (owner/name)")
+if (NOT "${MELEE_UPDATE_REPO}" MATCHES "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+    message(FATAL_ERROR "MELEE_UPDATE_REPO must be owner/name, not '${MELEE_UPDATE_REPO}'")
+endif ()
+set_property(SOURCE src/pc/updater.cpp APPEND PROPERTY
+    COMPILE_DEFINITIONS "MELEE_UPDATE_REPO=\"${MELEE_UPDATE_REPO}\"")
+message(STATUS "melee: updates from ${MELEE_UPDATE_REPO}")
+
 # The version the app reports, the updater compares and lobbies match on:
 # written at every build by cmake/AppVersion.cmake (the release tag CI builds
 # from, MELEE_VERSION, else the newest tag and the commit), so an incremental

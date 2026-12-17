@@ -50,8 +50,13 @@ void pc_settings_graphics(PcGraphicsSettings* out);
 /* Applies what changed (what can change as it runs) and saves. */
 void pc_settings_set_graphics(const PcGraphicsSettings* s);
 void pc_settings_graphics_defaults(PcGraphicsSettings* out);
-/* The Quest's rows rather than a screen's (the launcher's platform). */
+/* The Quest's rows rather than a screen's (the launcher's platform). True on
+ * the XREAL Aura too, which has them less what it can't do. */
 bool pc_settings_quest(void);
+/* The XREAL Aura (docs/aura-xr.md): no SpaceWarp, Stage shadow, Lighting or
+ * Touch controllers (the launcher's platform: MELEE_LAUNCHER_PLATFORM=aura,
+ * else pc_xr_device_aura on the Android XR build). */
+bool pc_settings_aura(void);
 /* The settings as the game started with them, for what applies at launch. */
 void pc_settings_graphics_at_launch(PcGraphicsSettings* out);
 const char* pc_settings_filter_name(int mode);

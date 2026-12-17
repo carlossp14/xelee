@@ -19,6 +19,7 @@
 #include "pc.h"
 #include "rml_picklist.hpp"
 #include "rml_pointer.hpp"
+#include "settings.h"
 
 #include <RmlUi/Core.h>
 #include <SDL3/SDL.h>
@@ -159,10 +160,12 @@ struct Menu : Rml::EventListener {
         return true;
     }
 
+    // The XREAL Aura has no Touch controllers: what its runtime reports as
+    // the headset's input (hands) isn't a pad to map, so it stays on Gamepad.
     static PADFightDevice active_device(PADFightDevice fallback) {
         switch (pc_pad_active_device()) {
         case PC_PAD_DEVICE_XR:
-            return PAD_FIGHT_DEVICE_TOUCH;
+            return pc_settings_aura() ? PAD_FIGHT_DEVICE_GAMEPAD : PAD_FIGHT_DEVICE_TOUCH;
         case PC_PAD_DEVICE_GAMEPAD:
             return PAD_FIGHT_DEVICE_GAMEPAD;
         default:
@@ -542,7 +545,8 @@ struct Menu : Rml::EventListener {
     void show() {
         if (shown || !load())
             return;
-        device = active_device(xr_presenting() ? PAD_FIGHT_DEVICE_TOUCH : PAD_FIGHT_DEVICE_GAMEPAD);
+        const bool touch = xr_presenting() && !pc_settings_aura(); // the Aura plays with a gamepad
+        device = active_device(touch ? PAD_FIGHT_DEVICE_TOUCH : PAD_FIGHT_DEVICE_GAMEPAD);
         build();
         shown = true;
         presence = 0.f;

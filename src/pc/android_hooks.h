@@ -44,6 +44,13 @@ void pc_android_set_launcher_active(bool active);
  * pc_android_launch_panel: from the immersive activity, reopen the launcher
  *   panel in the Home environment and close this activity. */
 bool pc_android_is_xr_activity(void);
+/* The XR build's headset (docs/aura-xr.md): true on the XREAL Aura (Android
+ * XR), whose manifest overlay (platforms/android/app/src/aura) has both
+ * activities set MELEE_XR_DEVICE=aura before the native library loads; false
+ * on the Quest (unset) and everywhere else. Read once. Only UI and packaging
+ * follow it (launcher rows, the updater's asset, Fight Controls' first page,
+ * the logs' platform): the XR layer goes by what the runtime offers. */
+int pc_xr_device_aura(void);
 bool pc_android_launch_xr(const char* disc);
 void pc_android_launch_panel(void);
 /* Options' Restart now (pc_restart): the game starts again with this disc

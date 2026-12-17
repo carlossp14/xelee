@@ -479,6 +479,8 @@ input.range sliderarrowdec, input.range sliderarrowinc { width: 0; height: 0; }
 
 .quest .no-quest, .mobile .no-mobile { display: none; }
 .desktop .quest-only, .mobile .quest-only { display: none; }
+/* The XREAL Aura: the Quest's layout (both classes), less what it can't do. */
+.aura .no-aura { display: none; }
 /* Without Controls the Quest has five categories, pointing at Gameplay:
  * the margins above already stagger them evenly (Online's 4.5%, Launcher's
  * 9% mirror Audio's and Graphics'). */

@@ -331,12 +331,19 @@ std::vector<Release> parse_github_releases(std::string_view json) {
 }
 
 /* Xelee's releases: the fork's, never upstream melee-pc's, whose builds
- * would replace this one. */
-#define XELEE_RELEASES_REPO "rhythmerc/xelee"
+ * would replace this one. MELEE_UPDATE_REPO at configure time
+ * (CMakeLists.txt; CI: the repository it builds from) names another fork's. */
+#ifndef MELEE_UPDATE_REPO
+#define MELEE_UPDATE_REPO "rhythmerc/xelee"
+#endif
+#define XELEE_RELEASES_REPO MELEE_UPDATE_REPO
 
-constexpr std::string_view current_platform() {
+std::string_view current_platform() {
 #if defined(__ANDROID__) && defined(AURORA_ENABLE_OPENXR)
-    return "Quest";
+    /* One XR library for both headsets: the XREAL Aura's build says so at
+     * run time (pc_xr_device_aura) and takes its own APK, never the Quest's,
+     * which has the same package name. */
+    return pc_xr_device_aura() ? "Aura" : "Quest";
 #elif defined(__ANDROID__)
     return "Android";
 #elif defined(_WIN32)
@@ -381,6 +388,8 @@ std::string select_best_asset(const std::vector<Asset>& assets, std::string& out
         names = {"Xelee-" + std::string(platform) + "-" + arch + ".zip"};
     } else if (platform == "Quest") {
         names = {"Xelee-Quest-" + arch + ".apk"};
+    } else if (platform == "Aura") {
+        names = {"Xelee-Aura-" + arch + ".apk"};
     } else if (platform == "Android") {
         names = {"Xelee-Android-" + arch + ".apk"};
     } else if (platform == "iOS") {
@@ -664,7 +673,8 @@ void check_for_updates_async(bool include_prereleases) {
         g_updater_state.latest_release.name = std::string("Xelee ") + fake;
         g_updater_state.latest_release.body = "A test release (MELEE_UPDATER_FAKE).";
         g_updater_state.latest_release.prerelease = std::strchr(fake, '-') != nullptr;
-        g_updater_state.target_asset_name = "Xelee-Quest-arm64.apk";
+        g_updater_state.target_asset_name =
+            current_platform() == "Aura" ? "Xelee-Aura-arm64.apk" : "Xelee-Quest-arm64.apk";
         return;
     }
     {

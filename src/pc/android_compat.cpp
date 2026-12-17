@@ -4,6 +4,9 @@
  * __ANDROID__ is a no-op and callers need no #ifdef. */
 #include "android_hooks.h"
 
+#include <cstdlib>
+#include <cstring>
+
 #if defined(__ANDROID__)
 
 #include "pc.h"
@@ -388,4 +391,15 @@ int pc_android_headset_camera_result(void) {
 void pc_android_open_app_settings(void) {}
 
 #endif
+
+/* On every platform: the variable is the whole contract (android_hooks.h),
+ * and nothing sets it off the Aura. Set before the library loads, so the
+ * first answer stands. */
+int pc_xr_device_aura(void) {
+    static const int aura = [] {
+        const char* v = std::getenv("MELEE_XR_DEVICE");
+        return v != nullptr && std::strcmp(v, "aura") == 0 ? 1 : 0;
+    }();
+    return aura;
+}
 
