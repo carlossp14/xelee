@@ -3,7 +3,8 @@ name: Build
 # Xelee's builds: the Meta Quest mixed-reality APK, the XREAL Aura (Android
 # XR) APK, the flat Android APK, the Windows x86-64 zip and the Linux x86-64
 # AppImage (Steam Deck and desktop).
-# A push to main builds them and keeps them as artifacts; a v* tag on main
+# A push to main (or to aura, the Aura port's branch) builds them and keeps
+# them as artifacts; a v* tag on main
 # also publishes them as a GitHub release, which the launchers' updater
 # installs from (src/pc/updater.cpp select_best_asset: Xelee-Quest-arm64.apk,
 # Xelee-Aura-arm64.apk, Xelee-Android-arm64.apk, Xelee-Windows-x86_64.zip,
