@@ -108,6 +108,10 @@ fi
 STRIP_TOOL="$(find "${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt" -name llvm-strip -print -quit)"
 echo "=== NDK ${ANDROID_NDK_HOME} ==="
 
+# The OpenXR loader AAR is kept in the repo (Apache-2.0, see
+# platforms/android/third_party/README.md): Maven Central rate-limits CI
+# runners. aurora's CMake checks its SHA-256 before using it.
+export AURORA_OPENXR_ANDROID_AAR="${AURORA_OPENXR_ANDROID_AAR:-${ANDROID_DIR}/third_party/openxr_loader_for_android-1.1.63.aar}"
 echo "=== Building native library (arm64-v8a) ==="
 cmake -B "${BUILD_DIR}" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
