@@ -66,9 +66,9 @@
         <!-- The game, OpenXR in Full Space, in its own process: SDL keeps
              process-wide state, so it cannot share one with the launcher
              panel. Android XR's OpenXR apps must start in
-             FULL_SPACE_UNMANAGED; Google documents the property on
-             <application>, so on the activity, which leaves the launcher a
-             panel, is unverified (docs/aura-xr.md, Hybrid launch). Its own
+             FULL_SPACE_UNMANAGED. Google's reference allows the property on
+             an application or an activity; on the activity it leaves the
+             launcher a panel (docs/aura-xr.md, Hybrid launch). Its own
              task affinity: the panel starts it with NEW_TASK and then calls
              finishAndRemoveTask(), which in a shared task would take the
              game down with it. -->

@@ -96,10 +96,17 @@ from what the runtime reports:
 - **Back to the panel:** Quest uses Horizon's
   `extra_launch_in_home_pending_intent` to reopen the panel. On Aura it
   starts the activity directly.
-- **Unverified:** Google documents the start-mode property only at
-  application level. If a per-activity property isn't honoured, the fallback
-  is to set it on the application and show the launcher on the game's
-  virtual screen.
+- **Start mode per activity is valid:** Google's reference lists
+  `PROPERTY_XR_ACTIVITY_START_MODE` as an application- or activity-level
+  property (developer.android.com/reference/androidx/xr/runtime/manifest/ManifestProperty).
+  Unmanaged OpenXR activities need no head-tracking permission
+  (.../ManifestPermission).
+- **XR failure:** if OpenXR can't start, or its session ends for good, the
+  game logs it and goes back to the launcher panel (`src/pc/vi.c`), instead
+  of drawing to a window the glasses never show.
+- **Default stage spot:** 12 cm under the eyes at 90 cm
+  (`AURORA_XR_ARENA_POS=0,-0.12,-0.9`, set in `src/pc/main.c`), because the
+  Aura's view is about 40 deg tall. `melee-env.txt` can override it.
 
 ## Permissions (Aura overlay)
 
@@ -130,8 +137,11 @@ from what the runtime reports:
 1. `adb install Xelee-Aura-arm64.apk`. After a throwaway-key build, run
    `adb uninstall dev.melee.game` first.
 2. Push a disc image to `Download`, open Xelee, pick the disc, and press Play.
-3. `adb logcat -d > aura-first-boot.txt`. The "XR probe" block answers the
-   open questions.
+3. Run `adb logcat -c` before launching. Afterwards, send the whole
+   `adb logcat -d > aura-first-boot.txt` (not only the "XR probe" lines:
+   failures are logged as other lines) plus
+   `adb pull /sdcard/Android/data/dev.melee.game/files/logs` (the game's
+   own per-process logs, which survive a restart).
 4. Check:
    - The menus show on the floating screen.
    - A fight shows the 3D stage.

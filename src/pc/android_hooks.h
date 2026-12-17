@@ -49,7 +49,8 @@ bool pc_android_is_xr_activity(void);
  * activities set MELEE_XR_DEVICE=aura before the native library loads; false
  * on the Quest (unset) and everywhere else. Read once. Only UI and packaging
  * follow it (launcher rows, the updater's asset, Fight Controls' first page,
- * the logs' platform): the XR layer goes by what the runtime offers. */
+ * the logs' platform, the default arena position, and going back to the
+ * panel when OpenXR fails): the XR layer goes by what the runtime offers. */
 int pc_xr_device_aura(void);
 bool pc_android_launch_xr(const char* disc);
 void pc_android_launch_panel(void);

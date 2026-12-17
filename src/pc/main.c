@@ -692,6 +692,15 @@ static void pc_env_file_bootstrap(void) {
 MELEE_EXPORT int main(int argc, char* argv[]) {
     melee_install_crash_handler(); /* before anything can crash */
     pc_env_file_bootstrap();       /* before anything calls getenv() */
+#if defined(__ANDROID__) && defined(AURORA_ENABLE_OPENXR)
+    /* The XREAL Aura's view is about 40 deg tall: aurora's default arena
+     * (25 cm under the eyes at 70 cm, 19.7 deg down) would sit on its bottom
+     * edge. 12 cm under at 90 cm is 7.6 deg down. melee-env.txt or the real
+     * environment still win (0: no overwrite). */
+    if (pc_xr_device_aura()) {
+        SDL_setenv_unsafe("AURORA_XR_ARENA_POS", "0,-0.12,-0.9", 0);
+    }
+#endif
 #if defined(_WIN32)
     SetUnhandledExceptionFilter(crash_handler);
 #endif

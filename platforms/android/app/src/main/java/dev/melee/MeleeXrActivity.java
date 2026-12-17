@@ -22,6 +22,13 @@ public class MeleeXrActivity extends MeleeActivity {
             android.util.Log.e("melee", "setenv failed", e);
         }
         super.onCreate(savedInstanceState);
+        if (isAura(this)) {
+            /* Only the panel asks for it; a game started another way (adb,
+             * Restart) never does. The log tells whether hands can work. */
+            android.util.Log.i("melee", "xr: HAND_TRACKING permission "
+                + (checkSelfPermission("android.permission.HAND_TRACKING")
+                   == android.content.pm.PackageManager.PERMISSION_GRANTED ? "granted" : "not granted"));
+        }
         /* Roomtone's camera capture is Quest-only (HEADSET_CAMERA, Meta's
          * camera metadata): never on the Aura. */
         if (!mBrokenLibraries && !isAura(this)) {

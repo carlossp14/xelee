@@ -8,6 +8,9 @@
 #ifdef AURORA_ENABLE_OPENXR
 #include <aurora/xr.h>
 #endif
+#if defined(__ANDROID__) && defined(AURORA_ENABLE_OPENXR)
+#include "pc/android_hooks.h"
+#endif
 #include <aurora/aurora.h>
 #include <aurora/event.h>
 #include <aurora/gfx.h>
@@ -288,6 +291,20 @@ void pc_frame_boundary(void) {
         pc_log_line("MELEE_EXIT_AFTER_FRAMES: reached frame %u, exiting", s_retrace_count);
         pc_exit_requested = true;
     }
+#if defined(__ANDROID__) && defined(AURORA_ENABLE_OPENXR)
+    /* The XREAL Aura (docs/aura-xr.md): when OpenXR fails to start or its
+     * session ends for good, aurora falls back to the window, which the
+     * glasses never show in an unmanaged Full Space: an empty view with the
+     * game still running. Say why in the log, reopen the launcher panel and
+     * leave through the exit below, with this frame already closed. The
+     * Quest keeps its window fallback. */
+    if (!pc_exit_requested && pc_xr_device_aura() && pc_android_is_xr_activity() && aurora_xr_failed()) {
+        pc_log_line("xr: OpenXR stopped or never started on the Aura; returning to the "
+                    "launcher panel (the lines before this say why)");
+        pc_android_launch_panel();
+        pc_exit_requested = true;
+    }
+#endif
     if (pc_exit_requested) {
         pc_net_match_stop();
         pc_net_disconnect();
