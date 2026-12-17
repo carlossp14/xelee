@@ -4,11 +4,22 @@ plugins {
 
 // Release signing: CI decodes MELEE_KEYSTORE_BASE64 into this file, and
 // tools/build_android.sh requires one to exist before building.
-def releaseKeystore = rootProject.file('melee-release.keystore')
+// MELEE_KEYSTORE_FILE, set by tools/build_android.sh, points elsewhere: the
+// throwaway key it makes when there is none (MELEE_SIGN_FALLBACK=throwaway).
+def releaseKeystore = System.getenv('MELEE_KEYSTORE_FILE')
+    ? file(System.getenv('MELEE_KEYSTORE_FILE'))
+    : rootProject.file('melee-release.keystore')
 
-// -Pmelee.xr=true (tools/build_android.sh with MELEE_XR=1): Meta Quest
-// mixed-reality build. Merges src/xr/AndroidManifest.xml over the main one.
+// -Pmelee.xr=true (tools/build_android.sh with MELEE_XR=1 or aura):
+// mixed-reality build. -Pmelee.xr.device picks the headset's manifest
+// overlay, merged over the main one: quest (the default) src/xr, a Meta
+// Quest hybrid app; aura src/aura, an Android XR app (XREAL Aura). Same
+// Java, same native libraries.
 def meleeXr = (project.findProperty('melee.xr') ?: 'false').toString().toBoolean()
+def meleeXrDevice = (project.findProperty('melee.xr.device') ?: 'quest').toString()
+if (!(meleeXrDevice in ['quest', 'aura'])) {
+    throw new GradleException("melee.xr.device must be quest or aura, not ${meleeXrDevice}")
+}
 
 // -Pmelee.asan=true: AddressSanitizer build (debug only). libmelee.so must be
 // built with -fsanitize=address; src/asan adds wrap.sh, which preloads the
@@ -93,9 +104,10 @@ android {
     }
 
     if (meleeXr) {
+        def xrManifest = meleeXrDevice == 'aura' ? 'src/aura/AndroidManifest.xml' : 'src/xr/AndroidManifest.xml'
         sourceSets {
-            debug.manifest.srcFile 'src/xr/AndroidManifest.xml'
-            release.manifest.srcFile 'src/xr/AndroidManifest.xml'
+            debug.manifest.srcFile xrManifest
+            release.manifest.srcFile xrManifest
         }
     }
 

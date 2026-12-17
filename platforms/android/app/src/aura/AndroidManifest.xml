@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Merged over src/main/AndroidManifest.xml in Aura builds
+     (-Pmelee.xr=true -Pmelee.xr.device=aura; tools/build_android.sh with
+     MELEE_XR=aura) instead of src/xr: an Android XR app (XREAL Aura) whose
+     launcher is an ordinary activity, which Android XR shows as a panel in
+     Home Space, and whose game is an OpenXR activity in Full Space; and, as
+     in src/xr, the entries the Khronos OpenXR loader needs to find the
+     system runtime. Nothing from Meta (metavr, com.oculus.*, horizonos.*,
+     android.hardware.vr.headtracking): Android XR lists that last one as an
+     unsupported feature. See docs/aura-xr.md. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- An OpenXR runtime, version 1.0: aurora asks for XR_API_VERSION_1_0
+         (extern/aurora/lib/xr). Android XR's replacement for the Quest's
+         android.hardware.vr.headtracking. -->
+    <uses-feature android:name="android.software.xr.api.openxr"
+        android:version="0x00010000" android:required="true" />
+    <!-- Hands point, click menus and place the stage (XR_EXT_hand_tracking);
+         fights need a gamepad, so the game runs without them. -->
+    <uses-feature android:name="android.hardware.xr.input.hand_tracking" android:required="false" />
+    <!-- XR_EXT_hand_tracking. A runtime permission on Android XR (the Quest's
+         com.oculus one is not): asked for in the launcher panel
+         (MeleeActivity.requestXrPermissions). -->
+    <uses-permission android:name="android.permission.HAND_TRACKING" />
+
+    <uses-permission android:name="org.khronos.openxr.permission.OPENXR" />
+    <uses-permission android:name="org.khronos.openxr.permission.OPENXR_SYSTEM" />
+
+    <queries>
+        <provider android:authorities="org.khronos.openxr.runtime_broker;org.khronos.openxr.system_runtime_broker" />
+        <intent><action android:name="org.khronos.openxr.OpenXRRuntimeService" /></intent>
+        <intent><action android:name="org.khronos.openxr.OpenXRApiLayerService" /></intent>
+    </queries>
+
+    <application>
+        <!-- Android XR's OpenXR runtime library: without it the runtime fails
+             to load (Google's OpenXR getting-started guide). Not required, so
+             the APK still installs where it is missing. -->
+        <uses-native-library android:name="libopenxr.google.so" android:required="false" />
+
+        <!-- Which headset this XR build is for: MeleeActivity exports it as
+             MELEE_XR_DEVICE before SDL starts (the native side's updater
+             asset, launcher rows and log name) and skips the Quest-only Java
+             paths. src/xr has none, which means quest. -->
+        <meta-data android:name="dev.melee.xr_device" android:value="aura" />
+
+        <!-- The launcher: an ordinary activity, so a panel in Home Space (the
+             Quest's com.oculus.intent.category.2D has no equivalent, and none
+             is needed). The main manifest's MAIN/LAUNCHER filter launches it;
+             launchPanel starts it directly. Play starts MeleeXrActivity and
+             closes the panel. -->
+        <activity android:name="dev.melee.MeleeActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <!-- The Quest panel's size, which the launcher's layout fits
+                 without scrolling; a hint, if Android XR honours it. -->
+            <layout
+                android:defaultWidth="1024dp"
+                android:defaultHeight="640dp"
+                android:minWidth="800dp"
+                android:minHeight="500dp" />
+        </activity>
+
+        <!-- The game, OpenXR in Full Space, in its own process: SDL keeps
+             process-wide state, so it cannot share one with the launcher
+             panel. Android XR's OpenXR apps must start in
+             FULL_SPACE_UNMANAGED; Google documents the property on
+             <application>, so on the activity, which leaves the launcher a
+             panel, is unverified (docs/aura-xr.md, Hybrid launch). -->
+        <activity
+            android:name="dev.melee.MeleeXrActivity"
+            android:process=":xr"
+            android:launchMode="singleTask"
+            android:exported="true"
+            android:screenOrientation="landscape"
+            android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation">
+            <property
+                android:name="android.window.PROPERTY_XR_ACTIVITY_START_MODE"
+                android:value="XR_ACTIVITY_START_MODE_FULL_SPACE_UNMANAGED" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="org.khronos.openxr.intent.category.IMMERSIVE_HMD" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
