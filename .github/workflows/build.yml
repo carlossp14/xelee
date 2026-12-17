@@ -83,6 +83,22 @@ jobs:
           path: build/dawn-src
           key: dawn-src-${{ steps.dawn.outputs.ref }}
 
+      # The OpenXR loader from Maven Central, fetched once and kept: Central
+      # now and then refuses runners (aurora's CMake still checks its hash).
+      - uses: actions/cache@v4
+        id: openxr
+        with:
+          path: .openxr
+          key: openxr-loader-android-1.1.63
+      - name: OpenXR loader
+        if: steps.openxr.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p .openxr
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 10 -o .openxr/openxr_loader_for_android-1.1.63.aar \
+            https://repo1.maven.org/maven2/org/khronos/openxr/openxr_loader_for_android/1.1.63/openxr_loader_for_android-1.1.63.aar \
+          || curl -fsSL --retry 6 --retry-all-errors --retry-delay 10 -o .openxr/openxr_loader_for_android-1.1.63.aar \
+            https://repo.maven.apache.org/maven2/org/khronos/openxr/openxr_loader_for_android/1.1.63/openxr_loader_for_android-1.1.63.aar
+          echo "622419d2f6741c3443a3beb4779af0764318edd01830de967f24c741ebcded73  .openxr/openxr_loader_for_android-1.1.63.aar" | sha256sum -c -
       - uses: actions/cache@v4
         with:
           path: .ccache
@@ -92,6 +108,7 @@ jobs:
       - name: Build APK
         env:
           MELEE_XR: aura
+          AURORA_OPENXR_ANDROID_AAR: ${{ github.workspace }}/.openxr/openxr_loader_for_android-1.1.63.aar
           # Without the signing secrets (a fork), sign with a throwaway key
           # rather than fail; never for a release, whose APK the updater must
           # be able to install over the last one.
