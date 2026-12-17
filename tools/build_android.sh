@@ -4,16 +4,25 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 ANDROID_DIR="${ROOT_DIR}/platforms/android"
-# MELEE_XR=1: Meta Quest mixed-reality build. The game is shown on a virtual
-# screen over passthrough through OpenXR (extern/aurora/lib/xr); it builds in
-# its own directory and packages the Khronos OpenXR loader and the XR manifest
-# overlay (platforms/android/app/src/xr).
+# MELEE_XR=1 (or quest): Meta Quest mixed-reality build. The game is shown on
+# a virtual screen over passthrough through OpenXR (extern/aurora/lib/xr); it
+# builds in its own directory and packages the Khronos OpenXR loader and the
+# XR manifest overlay (platforms/android/app/src/xr).
+# MELEE_XR=aura: XREAL Aura (Android XR) build. The same native build, in the
+# same directory; only the manifest overlay (platforms/android/app/src/aura)
+# and the APK's name differ (docs/aura-xr.md).
 MELEE_XR="${MELEE_XR:-0}"
+case "${MELEE_XR}" in
+    0) XR_DEVICE="" ;;
+    1|quest) XR_DEVICE=quest ;;
+    aura) XR_DEVICE=aura ;;
+    *) echo "error: MELEE_XR must be 0, 1 (or quest) or aura, not ${MELEE_XR}" >&2; exit 1 ;;
+esac
 XR_CMAKE_ARGS=()
 XR_GRADLE_ARGS=()
 APK_NAME=Xelee-Android-arm64.apk
 DEFAULT_BUILD_DIR="${ROOT_DIR}/build/android-arm64"
-if [[ "${MELEE_XR}" == 1 ]]; then
+if [[ -n "${XR_DEVICE}" ]]; then
     # The XR build renders into OpenXR's swapchain images on Dawn's own device,
     # which needs Dawn built from the melee-xr fork (single-device hooks; see
     # docs/quest-xr.md). MELEE_DAWN_SOURCE: a checkout of that branch.
@@ -43,8 +52,12 @@ if [[ "${MELEE_XR}" == 1 ]]; then
     XR_CMAKE_ARGS=(-DAURORA_ENABLE_OPENXR=ON -DAURORA_DAWN_PROVIDER=vendor
         "-DFETCHCONTENT_SOURCE_DIR_DAWN=${MELEE_DAWN_SOURCE}" -DDAWN_SUPPORTS_CXX_MODULES=OFF
         -DDAWN_BUILD_PROTOBUF=OFF -DTINT_BUILD_IR_BINARY=OFF)
-    XR_GRADLE_ARGS=(-Pmelee.xr=true)
-    APK_NAME=Xelee-Quest-arm64.apk  # the release asset the Quest updater looks for
+    XR_GRADLE_ARGS=(-Pmelee.xr=true "-Pmelee.xr.device=${XR_DEVICE}")
+    if [[ "${XR_DEVICE}" == aura ]]; then
+        APK_NAME=Xelee-Aura-arm64.apk  # the release asset the Aura updater looks for
+    else
+        APK_NAME=Xelee-Quest-arm64.apk  # the release asset the Quest updater looks for
+    fi
     DEFAULT_BUILD_DIR="${ROOT_DIR}/build/android-arm64-xr"
 fi
 BUILD_DIR="${BUILD_DIR:-${DEFAULT_BUILD_DIR}}"
@@ -60,7 +73,7 @@ if [[ ! -d "${ANDROID_NDK_HOME}" ]]; then
 fi
 # The XR build compiles Dawn from source, which needs C++20 aggregate CTAD:
 # NDK r28 or newer (r26's Clang 17 rejects Tint). Prefer the newest installed.
-if [[ "${MELEE_XR}" == 1 ]]; then
+if [[ -n "${XR_DEVICE}" ]]; then
     ndk_major() { sed -n 's/^Pkg.Revision *= *\([0-9]*\).*/\1/p' "$1/source.properties" 2>/dev/null; }
     if (( $(ndk_major "${ANDROID_NDK_HOME}") < 28 )); then
         # MELEE_XR_NDK_HOME pins it (CI: r29, as local builds use; a runner's
@@ -74,7 +87,7 @@ if [[ "${MELEE_XR}" == 1 ]]; then
             export GCC_NDK_HOME="${GCC_NDK_HOME:-${ANDROID_NDK_HOME}}"
             ANDROID_NDK_HOME="${NEWEST_NDK}"
         else
-            echo "error: MELEE_XR=1 needs NDK r28 or newer (Dawn from source); install one with sdkmanager" >&2
+            echo "error: MELEE_XR=${MELEE_XR} needs NDK r28 or newer (Dawn from source); install one with sdkmanager" >&2
             exit 1
         fi
     fi
@@ -134,7 +147,8 @@ rm -f "${ANDROID_DIR}/app/src/main/assets/initial_pipeline_cache.db" \
 # draws asked for and its built-on-device marks. A fresh install's launcher
 # precompiles them into Dawn's cache before the first fight. Regenerate it
 # from a headset's pipeline_cache.db when the GX config version changes.
-if [[ "${MELEE_XR}" == 1 ]]; then
+# The Aura build ships it too until it has a seed of its own.
+if [[ -n "${XR_DEVICE}" ]]; then
     cp "${ANDROID_DIR}/quest-pipeline-cache.db" "${ANDROID_DIR}/app/src/main/assets/initial_pipeline_cache.db"
 fi
 
@@ -164,10 +178,36 @@ elif [[ -f "${ANDROID_DIR}/release-signing.env" ]]; then
     # Local path: passwords sit next to the (gitignored) keystore.
     set -a; source "${ANDROID_DIR}/release-signing.env"; set +a
 fi
+if [[ ! -f "${KEYSTORE}" && "${MELEE_SIGN_FALLBACK:-}" == throwaway ]]; then
+    # MELEE_SIGN_FALLBACK=throwaway (CI's Aura job, for a fork without the
+    # signing secrets): a new key for this build only, so the APK installs
+    # but never over an earlier build (adb uninstall dev.melee.game first),
+    # and the updater can't install a release over it.
+    KEYSTORE="${BUILD_DIR}/throwaway-signing.p12"
+    MELEE_KEYSTORE_PASSWORD="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+    MELEE_KEY_PASSWORD="${MELEE_KEYSTORE_PASSWORD}"  # PKCS12: one password for both
+    MELEE_KEY_ALIAS=melee
+    mkdir -p "${BUILD_DIR}"
+    rm -f "${KEYSTORE}"
+    keytool -genkeypair -noprompt -keystore "${KEYSTORE}" -storetype PKCS12 \
+        -alias "${MELEE_KEY_ALIAS}" -keyalg RSA -keysize 2048 -validity 10000 \
+        -storepass "${MELEE_KEYSTORE_PASSWORD}" -keypass "${MELEE_KEY_PASSWORD}" \
+        -dname "CN=Xelee throwaway key, O=not for release"
+    echo "################################################################" >&2
+    echo "WARNING: no release key; signing with a THROWAWAY key (${KEYSTORE})." >&2
+    echo "WARNING: this APK can't update an earlier install or be updated:" >&2
+    echo "WARNING: adb uninstall dev.melee.game before installing it." >&2
+    echo "################################################################" >&2
+    if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+        echo "::warning::${APK_NAME} is signed with a throwaway key (no MELEE_KEYSTORE_BASE64 secret)"
+    fi
+fi
 if [[ ! -f "${KEYSTORE}" ]]; then
     echo "error: no signing key; set MELEE_KEYSTORE_BASE64 or create ${KEYSTORE}" >&2
     exit 1
 fi
+# app/build.gradle signs with this file and these.
+export MELEE_KEYSTORE_FILE="${KEYSTORE}"
 export MELEE_KEYSTORE_PASSWORD MELEE_KEY_ALIAS MELEE_KEY_PASSWORD
 
 echo "=== Building Melee Android APK ==="

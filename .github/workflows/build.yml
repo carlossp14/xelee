@@ -1,16 +1,19 @@
 name: Build
 
-# Xelee's builds: the Meta Quest mixed-reality APK, the flat Android APK, the
-# Windows x86-64 zip and the Linux x86-64 AppImage (Steam Deck and desktop).
+# Xelee's builds: the Meta Quest mixed-reality APK, the XREAL Aura (Android
+# XR) APK, the flat Android APK, the Windows x86-64 zip and the Linux x86-64
+# AppImage (Steam Deck and desktop).
 # A push to main builds them and keeps them as artifacts; a v* tag on main
 # also publishes them as a GitHub release, which the launchers' updater
 # installs from (src/pc/updater.cpp select_best_asset: Xelee-Quest-arm64.apk,
-# Xelee-Android-arm64.apk, Xelee-Windows-x86_64.zip, Xelee-x86_64.AppImage).
+# Xelee-Aura-arm64.apk, Xelee-Android-arm64.apk, Xelee-Windows-x86_64.zip,
+# Xelee-x86_64.AppImage).
 #
 # The Quest and phone APKs are separate builds: the Quest one is a Meta
 # hybrid app (head tracking required, its own manifest overlay), renders
 # through Dawn built from the melee-xr fork, and ships a pipeline cache
-# recorded on a Quest 3.
+# recorded on a Quest 3. The Aura APK is the Quest's native build with an
+# Android XR manifest overlay (docs/aura-xr.md).
 on:
   push:
     branches: [main]
@@ -94,6 +97,8 @@ jobs:
       - name: Build APK
         env:
           MELEE_XR: '1'
+          # The releases the updater looks in (CMakeLists.txt): this repo's.
+          MELEE_UPDATE_REPO: ${{ github.repository }}
           MELEE_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           MELEE_KEYSTORE_BASE64: ${{ secrets.MELEE_KEYSTORE_BASE64 }}
           MELEE_KEYSTORE_PASSWORD: ${{ secrets.MELEE_KEYSTORE_PASSWORD }}
@@ -129,6 +134,89 @@ jobs:
         with:
           name: xelee-quest
           path: dist/Xelee-Quest-arm64.apk
+          if-no-files-found: error
+
+  aura:
+    name: Aura APK
+    # The XREAL Aura (Android XR) APK (docs/aura-xr.md): the Quest job's
+    # native build with the Aura manifest overlay. A job of its own, so an
+    # Aura failure never holds up the Quest APK. It runs beside the Quest
+    # job, so without a ccache of its own yet it starts from the Quest job's
+    # last saved one (the same compile).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 3G
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build cmake ccache gcc-aarch64-linux-gnu
+          rustup target add aarch64-linux-android
+          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --install \
+            'ndk;26.3.11579264' 'ndk;29.0.14206865' > /dev/null
+
+      - name: Dawn's pinned commit
+        id: dawn
+        run: echo "ref=$(sed -n 's/.*MELEE_DAWN_REF:-\([0-9a-f]*\)}.*/\1/p' tools/build_android.sh)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        with:
+          path: build/dawn-src
+          key: dawn-src-${{ steps.dawn.outputs.ref }}
+
+      - uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: aura-ccache-${{ steps.dawn.outputs.ref }}-${{ github.sha }}
+          restore-keys: |
+            aura-ccache-${{ steps.dawn.outputs.ref }}-
+            quest-ccache-${{ steps.dawn.outputs.ref }}-
+
+      - name: Build APK
+        env:
+          MELEE_XR: aura
+          # Without the signing secrets (a fork), sign with a throwaway key
+          # rather than fail; never for a release, whose APK the updater must
+          # be able to install over the last one.
+          MELEE_SIGN_FALLBACK: ${{ github.ref_type != 'tag' && 'throwaway' || '' }}
+          # The releases the updater looks in (CMakeLists.txt): this repo's.
+          MELEE_UPDATE_REPO: ${{ github.repository }}
+          MELEE_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          MELEE_KEYSTORE_BASE64: ${{ secrets.MELEE_KEYSTORE_BASE64 }}
+          MELEE_KEYSTORE_PASSWORD: ${{ secrets.MELEE_KEYSTORE_PASSWORD }}
+          MELEE_KEY_ALIAS: ${{ secrets.MELEE_KEY_ALIAS }}
+          MELEE_KEY_PASSWORD: ${{ secrets.MELEE_KEY_PASSWORD }}
+          MELEE_SLIPPI_FIREBASE_KEY: ${{ secrets.MELEE_SLIPPI_FIREBASE_KEY }}
+          MELEE_SLIPPI_GRAPHQL_ENDPOINT: ${{ secrets.MELEE_SLIPPI_GRAPHQL_ENDPOINT }}
+          XELEE_LOGS_URL: ${{ secrets.XELEE_LOGS_URL }}
+          XELEENET_URL: ${{ inputs.xeleenet_url || vars.XELEENET_URL }}
+        run: |
+          # The quest job checks the secrets a release needs.
+          export ANDROID_NDK_HOME="${ANDROID_HOME}/ndk/26.3.11579264"
+          export MELEE_XR_NDK_HOME="${ANDROID_HOME}/ndk/29.0.14206865"
+          ccache --zero-stats
+          tools/build_android.sh
+          ccache --show-stats
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xelee-aura
+          path: dist/Xelee-Aura-arm64.apk
           if-no-files-found: error
 
   linux:
@@ -365,7 +453,7 @@ jobs:
 
   release:
     name: Publish release
-    needs: [quest, linux, android, windows, macos]
+    needs: [quest, aura, linux, android, windows, macos]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     permissions:
@@ -376,6 +464,11 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: xelee-quest
+          path: artifacts
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: xelee-aura
           path: artifacts
 
       - uses: actions/download-artifact@v4
@@ -413,6 +506,7 @@ jobs:
             --generate-notes \
             ${prerelease} \
             artifacts/Xelee-Quest-arm64.apk \
+            artifacts/Xelee-Aura-arm64.apk \
             artifacts/Xelee-Android-arm64.apk \
             artifacts/Xelee-Windows-x86_64.zip \
             artifacts/Xelee-x86_64.AppImage \
