@@ -38,6 +38,8 @@ int main(int argc, char**) {
         {"Xelee-macOS-x86_64.zip", "mac-x86", 60},
         {"Xelee-Android-arm64.apk", "android", 70},
         {"Melee-iOS-arm64.ipa", "ios", 80},
+        // Upstream's releases carry a Meta Quest APK of the same package:
+        // the Aura build must never take it.
         {"Xelee-Quest-arm64.apk", "quest", 100},
         {"Xelee-Aura-arm64.apk", "aura", 110},
         {"xelee-linux-x86_64.tar.gz", "tar", 90},
@@ -52,13 +54,14 @@ int main(int argc, char**) {
              {"Windows", "arm64", "windows-arm", 20}, {"macOS", "arm64", "mac-arm", 30},
              {"Linux", "x86_64", "linux-x86", 40}, {"Windows", "x86_64", "windows-x86", 50},
              {"macOS", "x86_64", "mac-x86", 60}, {"Android", "arm64", "android", 70},
-             {"iOS", "arm64", "ios", 80}, {"Quest", "arm64", "quest", 100},
-             {"Aura", "arm64", "aura", 110}})
+             {"iOS", "arm64", "ios", 80}, {"Aura", "arm64", "aura", 110}})
     {
         assert(!select_best_asset(releases, url, size, c.platform, c.arch).empty());
         assert(url == c.url && size == c.size);
     }
     assert(select_best_asset(releases, url, size, "Linux", "riscv64").empty());
+    assert(url.empty() && size == 0);
+    assert(select_best_asset(releases, url, size, "Quest", "arm64").empty());
     assert(url.empty() && size == 0);
     const std::vector<Asset> checksums{{"Xelee-x86_64.AppImage.sha256", "checksum", 1}};
     const std::vector<Asset> tarball{{"xelee-linux-x86_64.tar.gz", "tar", 90}};

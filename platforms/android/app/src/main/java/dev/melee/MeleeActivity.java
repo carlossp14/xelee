@@ -27,56 +27,8 @@ public class MeleeActivity extends SDLActivity {
 
     private TouchOverlayView mTouchOverlay;
 
-    /* The headset an XR build is for: the manifest overlay's
-     * dev.melee.xr_device meta-data (src/aura: "aura"; src/xr has none, which
-     * means the Quest; phones have none either). Null when absent. */
-    private static volatile String sXrDevice;
-    private static volatile boolean sXrDeviceRead;
-
-    static String xrDevice(android.content.Context context) {
-        if (!sXrDeviceRead) {
-            String device = null;
-            try {
-                android.content.pm.PackageManager pm = context.getPackageManager();
-                android.content.pm.ApplicationInfo info =
-                    android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU
-                        ? pm.getApplicationInfo(context.getPackageName(),
-                              android.content.pm.PackageManager.ApplicationInfoFlags.of(
-                                  android.content.pm.PackageManager.GET_META_DATA))
-                        : pm.getApplicationInfo(context.getPackageName(),
-                              android.content.pm.PackageManager.GET_META_DATA);
-                if (info.metaData != null) {
-                    device = info.metaData.getString("dev.melee.xr_device");
-                }
-            } catch (android.content.pm.PackageManager.NameNotFoundException e) {
-                android.util.Log.e("melee", "no application info", e);
-            }
-            sXrDevice = device;
-            sXrDeviceRead = true;
-        }
-        return sXrDevice;
-    }
-
-    /* The XREAL Aura build (Android XR, MELEE_XR=aura): no Horizon OS Home
-     * intents, no passthrough cameras, hand tracking by runtime permission. */
-    static boolean isAura(android.content.Context context) {
-        return "aura".equals(xrDevice(context));
-    }
-
     @Override
     protected void onCreate(android.os.Bundle savedInstanceState) {
-        /* Before SDL loads the native library and starts main (super.onCreate),
-         * in both processes (MeleeXrActivity's onCreate comes through here):
-         * the headset, for the native side's updater asset, launcher rows and
-         * log name (src/pc). Unset on the Quest and on phones. */
-        String device = xrDevice(this);
-        if (device != null) {
-            try {
-                android.system.Os.setenv("MELEE_XR_DEVICE", device, true);
-            } catch (android.system.ErrnoException e) {
-                android.util.Log.e("melee", "setenv failed", e);
-            }
-        }
         // Nothing else asks Android for the app-specific external directory,
         // so /sdcard/Android/data/dev.melee.game/files never exists (or exists
         // owned by adb's shell user if created by hand) and melee-env.txt,
@@ -143,24 +95,15 @@ public class MeleeActivity extends SDLActivity {
         });
     }
 
-    /* Runtime permissions the Quest build's game uses when granted, and does
-     * without otherwise: spatial data (USE_SCENE, both names; the stage's
-     * shadow on the real surface under it). Asked for here, in the launcher
-     * panel, once the graphics device is up, never in the immersive game: a
-     * grant is the package's, so it covers the game's process too. Only the
-     * ones this build's manifest declares (none on phones), once a launch;
-     * Android itself stops asking after repeated denials. The passthrough
-     * cameras (HEADSET_CAMERA) are not asked for here: only when the player
-     * picks Roomtone lighting, after the launcher says why
-     * (requestHeadsetCamera). */
+    /* Runtime permissions the XR build's game uses when granted, and does
+     * without otherwise: hand tracking (XR_EXT_hand_tracking; the pointer,
+     * menu clicks and stage placing), a runtime permission on Android XR.
+     * Asked for here, in the launcher panel, once the graphics device is up,
+     * never in the immersive game: a grant is the package's, so it covers the
+     * game's process too. Only the ones this build's manifest declares (none
+     * on phones), once a launch; Android itself stops asking after repeated
+     * denials. */
     private static final String[] XR_PERMISSIONS = {
-        "horizonos.permission.USE_SCENE",
-        "com.oculus.permission.USE_SCENE",
-    };
-    /* The Aura build's instead: hand tracking (XR_EXT_hand_tracking; the
-     * pointer, menu clicks and stage placing), a runtime permission on
-     * Android XR. */
-    private static final String[] AURA_XR_PERMISSIONS = {
         "android.permission.HAND_TRACKING",
     };
     private static final int XR_PERMISSIONS_REQUEST = 0x4d58; /* clear of SDL's own request codes */
@@ -186,7 +129,7 @@ public class MeleeActivity extends SDLActivity {
             return;
         }
         java.util.List<String> ask = new java.util.ArrayList<>();
-        for (String p : isAura(this) ? AURA_XR_PERMISSIONS : XR_PERMISSIONS) {
+        for (String p : XR_PERMISSIONS) {
             if (!declared.contains(p)) {
                 continue;
             }
@@ -201,78 +144,8 @@ public class MeleeActivity extends SDLActivity {
         }
     }
 
-    /* The passthrough cameras, for Roomtone lighting (the room's light,
-     * RoomCapture). Called from native (src/pc/android_compat.cpp) by the
-     * launcher's Lighting row, after its own explanation. */
-    private static final String HEADSET_CAMERA = "horizonos.permission.HEADSET_CAMERA";
-    private static final int CAMERA_REQUEST = 0x4d59;
-    /* The last request's answer: -1 asking, 0 declined, 1 granted, 2 declined
-     * and Android won't ask again (the system settings can still allow it). */
-    private static volatile int sCameraResult = -1;
-
-    public boolean hasHeadsetCamera() {
-        if (isAura(this)) {
-            return false;
-        }
-        return android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.M
-            || checkSelfPermission(HEADSET_CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED;
-    }
-
-    public void requestHeadsetCamera() {
-        if (isAura(this)) {
-            /* The Aura has no camera access to ask for: declined, so lighting
-             * stays Vanilla, with no "open settings" dialog. */
-            sCameraResult = 0;
-            return;
-        }
-        if (hasHeadsetCamera()) {
-            sCameraResult = 1;
-            return;
-        }
-        sCameraResult = -1;
-        runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                android.util.Log.i("melee", "permission " + HEADSET_CAMERA + ": asking (Roomtone)");
-                requestPermissions(new String[] {HEADSET_CAMERA}, CAMERA_REQUEST);
-            }
-        });
-    }
-
-    public int headsetCameraResult() {
-        return sCameraResult;
-    }
-
-    /* Xelee's page in the system settings, where a permission Android won't
-     * ask for again can still be allowed. */
-    public void openAppSettings() {
-        runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    android.content.Intent intent = new android.content.Intent(
-                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        android.net.Uri.fromParts("package", getPackageName(), null));
-                    intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-                    startActivity(intent);
-                } catch (android.content.ActivityNotFoundException e) {
-                    android.util.Log.w("melee", "no app settings page: " + e);
-                }
-            }
-        });
-    }
-
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-        if (requestCode == CAMERA_REQUEST) {
-            final boolean granted = grantResults.length > 0
-                && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
-            /* Declined with no rationale to show: Android won't ask again. */
-            sCameraResult = granted ? 1 : (shouldShowRequestPermissionRationale(HEADSET_CAMERA) ? 0 : 2);
-            android.util.Log.i("melee", "permission " + HEADSET_CAMERA + ": "
-                + (granted ? "granted" : sCameraResult == 2 ? "denied, won't ask again" : "denied"));
-            return;
-        }
         if (requestCode != XR_PERMISSIONS_REQUEST) {
             super.onRequestPermissionsResult(requestCode, permissions, grantResults);
             return;
@@ -283,10 +156,10 @@ public class MeleeActivity extends SDLActivity {
         }
     }
 
-    /* Meta Quest hybrid builds (MELEE_XR=1): the launcher runs in this 2D
-     * panel activity and the game in the immersive MeleeXrActivity, which has
-     * its own process. Called from native (src/pc/android_compat.cpp) once the
-     * launcher's Play button has picked a disc. */
+    /* The XR build (MELEE_XR=aura): the launcher runs in this activity, a
+     * Home Space panel, and the game in the Full Space MeleeXrActivity, which
+     * has its own process. Called from native (src/pc/android_compat.cpp)
+     * once the launcher's Play button has picked a disc. */
     public void launchXrGame(final String disc) {
         runOnUiThread(new Runnable() {
             @Override
@@ -419,10 +292,8 @@ public class MeleeActivity extends SDLActivity {
     /* Options' Restart now (src/pc/main.c, pc_restart): this process can't
      * start its own activity again (the immersive one is singleTask, and
      * either is still alive), so RestartActivity, in a process of its own,
-     * waits for this one to end and starts the game again with the disc. On
-     * the Quest it opens in the Home environment as a small panel, as
-     * launchPanel's does; on the Aura it is started directly (Horizon OS's
-     * Home intent extra means nothing to Android XR). The native side exits
+     * waits for this one to end and starts the game again with the disc. It
+     * is started directly, as launchPanel's panel is. The native side exits
      * as the window's close does. */
     public void restartGame(final String disc) {
         runOnUiThread(new Runnable() {
@@ -435,26 +306,15 @@ public class MeleeActivity extends SDLActivity {
                 restart.putExtra("pid", android.os.Process.myPid());
                 restart.putExtra("disc", disc);
                 restart.putExtra("xr", xr);
-                if (xr && !isAura(context)) {
-                    android.app.PendingIntent pending = android.app.PendingIntent.getActivity(context, 1,
-                        restart, android.app.PendingIntent.FLAG_UPDATE_CURRENT
-                            | android.app.PendingIntent.FLAG_IMMUTABLE);
-                    android.content.Intent home = new android.content.Intent(android.content.Intent.ACTION_MAIN);
-                    home.addCategory(android.content.Intent.CATEGORY_HOME);
-                    home.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-                    home.putExtra("extra_launch_in_home_pending_intent", pending);
-                    startActivity(home);
-                } else {
-                    startActivity(restart);
-                }
+                startActivity(restart);
             }
         });
     }
 
     /* The reverse, for an immersive activity that has nothing to show (started
-     * without a disc): reopen the launcher panel in the Home environment,
-     * the way Meta's hybrid-app guide does it. On the Aura, directly: an
-     * ordinary activity opens as a Home Space panel. */
+     * without a disc, or OpenXR failed): reopen the launcher panel directly,
+     * as an ordinary activity opens as a Home Space panel, and close this
+     * activity. */
     public void launchPanel() {
         runOnUiThread(new Runnable() {
             @Override
@@ -464,19 +324,7 @@ public class MeleeActivity extends SDLActivity {
                     new android.content.Intent(context, MeleeActivity.class);
                 panel.setAction(android.content.Intent.ACTION_MAIN);
                 panel.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-                if (isAura(context)) {
-                    startActivity(panel);
-                    finishAndRemoveTask();
-                    return;
-                }
-                android.app.PendingIntent pending = android.app.PendingIntent.getActivity(context, 0,
-                    panel, android.app.PendingIntent.FLAG_UPDATE_CURRENT
-                        | android.app.PendingIntent.FLAG_IMMUTABLE);
-                android.content.Intent home = new android.content.Intent(android.content.Intent.ACTION_MAIN);
-                home.addCategory(android.content.Intent.CATEGORY_HOME);
-                home.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-                home.putExtra("extra_launch_in_home_pending_intent", pending);
-                startActivity(home);
+                startActivity(panel);
                 finishAndRemoveTask();
             }
         });
@@ -576,15 +424,6 @@ public class MeleeActivity extends SDLActivity {
             }
             String disc = intent.getStringExtra("disc");
             if (disc != null && !disc.isEmpty()) {
-                // For tools/quest_perf.py: a release build's launcher.cfg is
-                // out of adb's reach (no run-as), and the disc is a document
-                // URI only this app can open, so the last one played is kept
-                // where adb can read it.
-                try (java.io.FileWriter w = new java.io.FileWriter(
-                         new java.io.File(getExternalFilesDir(null), "last-disc.txt"))) {
-                    w.write(disc + "\n");
-                } catch (Exception ignored) {
-                }
                 return new String[] { "--dvd", disc };
             }
             android.net.Uri data = intent.getData();

@@ -97,7 +97,7 @@ body:
         Or attach the log (drag the file in). Where it is:
         - Windows: `melee-pc.log` next to `xelee.exe` (`melee-pc.1.log` is the session before). If the game closes at once, run `RUN-AND-LOG.bat` instead and attach `melee-pc.log` from the same folder.
         - Linux: the newest file in `~/.local/share/melee-pc/logs/`. macOS: the newest file in `~/Library/Application Support/melee-pc/logs/`.
-        - Quest / Android: the newest files in `Android/data/dev.melee.game/files/logs/` (over USB, or `adb pull /sdcard/Android/data/dev.melee.game/files/logs`).
+        - XREAL Aura / Android: the newest files in `Android/data/dev.melee.game/files/logs/` (over USB, or `adb pull /sdcard/Android/data/dev.melee.game/files/logs`).
         Paste the last 30 lines here if the file is small; attach the whole file otherwise.
       render: text
     validations:

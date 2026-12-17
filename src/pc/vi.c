@@ -296,9 +296,8 @@ void pc_frame_boundary(void) {
      * session ends for good, aurora falls back to the window, which the
      * glasses never show in an unmanaged Full Space: an empty view with the
      * game still running. Say why in the log, reopen the launcher panel and
-     * leave through the exit below, with this frame already closed. The
-     * Quest keeps its window fallback. */
-    if (!pc_exit_requested && pc_xr_device_aura() && pc_android_is_xr_activity() && aurora_xr_failed()) {
+     * leave through the exit below, with this frame already closed. */
+    if (!pc_exit_requested && pc_android_is_xr_activity() && aurora_xr_failed()) {
         pc_log_line("xr: OpenXR stopped or never started on the Aura; returning to the "
                     "launcher panel (the lines before this say why)");
         pc_android_launch_panel();
@@ -639,7 +638,7 @@ void pc_restamp_waited_frame(void) {
 }
 
 /* The game's frame is as tall as the picture it's shown as, not the render
- * scale's, while the headset shows the virtual screen (on the Quest the
+ * scale's, while the headset shows the virtual screen (on upstream's Quest the
  * scale's 480 lines were resampled up to a 1080-line screen) or XeleeNet's
  * overlays are up. Menus draw little; 3D fights keep the player's scale. */
 static void frame_size(void) {

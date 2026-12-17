@@ -48,15 +48,17 @@ struct Preferences {
     float sfx_volume = 1.0f;
     bool spatial_audio = true;  // fighters' and items' sounds placed (src/pc/spatial_audio.h)
     bool stage_sounds = true;   // our own stage ambience (src/pc/stage_ambience.h); needs spatial audio
-    // Quest: the eyes' resolution in percent of the headset's recommended
+    // XR: the eyes' resolution in percent of the headset's recommended
     // size (80-130), or 0 for dynamic resolution; and Application SpaceWarp.
     int xr_resolution = 0;
     bool xr_spacewarp = true;
-    // Quest: fixed foveated rendering, 0 (off) to 3 (high): the edges of each
+    // XR: fixed foveated rendering, 0 (off) to 3 (high): the edges of each
     // eye drawn at a lower density (AuroraConfig::xrFoveation).
     int xr_foveation = 2;
-    int xr_lighting = 0; // XR: 0 the game's own; 1 Roomtone, the room's light (needs the headset cameras)
-    // Quest, mixed reality: the stage's contact shadow on the real surface.
+    int xr_lighting = 0; // XR: 0 the game's own; 1 Roomtone, the room's light (needs camera access)
+    // XR, mixed reality: the stage's contact shadow on the real surface.
+    // The Aura's build keeps SpaceWarp, the lighting and the shadow off
+    // (pin_aura, launcher.cpp).
     bool xr_shadow = true;
     bool xr_place_hold = true; // XR: the stage is placed before each fight (off: fights start right away)
     bool xn_notice_seen = false; // the one-time "XeleeNet unlocked" special message has shown (ifprize.c)

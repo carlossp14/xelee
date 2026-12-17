@@ -22,7 +22,6 @@
 #include <TargetConditionals.h>
 #endif
 #if defined(__ANDROID__)
-#include "android_hooks.h"
 #include <sys/system_properties.h>
 #endif
 #if !defined(_WIN32)
@@ -42,7 +41,7 @@ namespace {
 
 constexpr size_t kFileCap = 1 << 20;   // the tail kept of each file
 constexpr size_t kTotalCap = 4 << 20;  // the log drop takes at most 5 MB
-constexpr int kMaxFiles = 6;           // three Quest sessions: the panel's log and the game's
+constexpr int kMaxFiles = 6;           // three XR sessions: the panel's log and the game's
 
 std::string endpoint() {
     const char* env = std::getenv("MELEE_LOGS_URL");
@@ -54,7 +53,7 @@ std::string endpoint() {
 
 const char* platform_name() {
 #if defined(__ANDROID__) && defined(AURORA_ENABLE_OPENXR)
-    return pc_xr_device_aura() ? "aura" : "quest"; // one XR library, two headsets
+    return "aura"; // the XREAL Aura, this fork's only XR build
 #elif defined(__ANDROID__)
     return "android";
 #elif defined(__APPLE__) && TARGET_OS_IPHONE
@@ -68,8 +67,8 @@ const char* platform_name() {
 #endif
 }
 
-/* Which headset matters as much as which build: a Quest 2 and a Quest 3 are
- * different GPUs. */
+/* Which device matters as much as which build: two headsets of one build
+ * can be different GPUs. */
 std::string os_name() {
 #if defined(__ANDROID__)
     char model[PROP_VALUE_MAX] = "", release[PROP_VALUE_MAX] = "", build[PROP_VALUE_MAX] = "";
@@ -276,8 +275,8 @@ std::string json_field(const std::string& body, const char* key) {
     return end == std::string::npos ? std::string() : body.substr(at + 1, end - at - 1);
 }
 
-/* Where a player can reach the bundle without adb: the Quest's Files app
- * shows Download, and a desktop player already knows the log folder. */
+/* Where a player can reach the bundle without adb: Android's file managers
+ * show Download, and a desktop player already knows the log folder. */
 std::string save(const Bundle& bundle) {
     const std::string name = "xelee-logs-" + stamp("%Y%m%d-%H%M%S") + ".txt";
     std::vector<std::string> paths;

@@ -1,20 +1,13 @@
 name: Build
 
-# Xelee's builds: the Meta Quest mixed-reality APK, the XREAL Aura (Android
-# XR) APK, the flat Android APK, the Windows x86-64 zip and the Linux x86-64
-# AppImage (Steam Deck and desktop).
-# A push to main (or to aura, the Aura port's branch) builds them and keeps
-# them as artifacts; a v* tag on main
-# also publishes them as a GitHub release, which the launchers' updater
-# installs from (src/pc/updater.cpp select_best_asset: Xelee-Quest-arm64.apk,
-# Xelee-Aura-arm64.apk, Xelee-Android-arm64.apk, Xelee-Windows-x86_64.zip,
-# Xelee-x86_64.AppImage).
+# Xelee for the XREAL Aura (Android XR): this fork builds one thing, the Aura
+# APK (docs/aura-xr.md).
+# A push to main or aura builds it and keeps it as an artifact; a v* tag
+# also publishes it as a GitHub release, which the launcher's updater
+# installs from (src/pc/updater.cpp select_best_asset: Xelee-Aura-arm64.apk).
 #
-# The Quest and phone APKs are separate builds: the Quest one is a Meta
-# hybrid app (head tracking required, its own manifest overlay), renders
-# through Dawn built from the melee-xr fork, and ships a pipeline cache
-# recorded on a Quest 3. The Aura APK is the Quest's native build with an
-# Android XR manifest overlay (docs/aura-xr.md).
+# The APK is the native OpenXR build (Dawn built from the melee-xr fork) with
+# the Android XR manifest overlay (platforms/android/app/src/aura).
 on:
   push:
     branches: [main, aura]
@@ -23,11 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       xeleenet_url:
-        description: "XeleeNet service these builds talk to (empty: the XELEENET_URL variable), e.g. a playtest service behind Tailscale Funnel"
-        required: false
-        default: ''
-      version:
-        description: "Mac builds only: the version to build as (e.g. v0.4.0-beta), to rebuild a release's Mac zips with the same lobby version"
+        description: "XeleeNet service this build talks to (empty: the XELEENET_URL variable), e.g. a playtest service behind Tailscale Funnel"
         required: false
         default: ''
 
@@ -44,8 +33,8 @@ env:
   MELEE_UPDATE_REPO: ${{ github.repository }}
 
 jobs:
-  quest:
-    name: Quest APK
+  aura:
+    name: Aura APK
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
@@ -97,12 +86,16 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .ccache
-          key: quest-ccache-${{ steps.dawn.outputs.ref }}-${{ github.sha }}
-          restore-keys: quest-ccache-${{ steps.dawn.outputs.ref }}-
+          key: aura-ccache-${{ steps.dawn.outputs.ref }}-${{ github.sha }}
+          restore-keys: aura-ccache-${{ steps.dawn.outputs.ref }}-
 
       - name: Build APK
         env:
-          MELEE_XR: '1'
+          MELEE_XR: aura
+          # Without the signing secrets (a fork), sign with a throwaway key
+          # rather than fail; never for a release, whose APK the updater must
+          # be able to install over the last one.
+          MELEE_SIGN_FALLBACK: ${{ github.ref_type != 'tag' && 'throwaway' || '' }}
           MELEE_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           MELEE_KEYSTORE_BASE64: ${{ secrets.MELEE_KEYSTORE_BASE64 }}
           MELEE_KEYSTORE_PASSWORD: ${{ secrets.MELEE_KEYSTORE_PASSWORD }}
@@ -136,327 +129,13 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: xelee-quest
-          path: dist/Xelee-Quest-arm64.apk
-          if-no-files-found: error
-
-  aura:
-    name: Aura APK
-    # The XREAL Aura (Android XR) APK (docs/aura-xr.md): the Quest job's
-    # native build with the Aura manifest overlay. A job of its own, so an
-    # Aura failure never holds up the Quest artifact (a tagged release does
-    # wait for it: the release publishes the Aura APK too). It runs beside the Quest
-    # job, so without a ccache of its own yet it starts from the Quest job's
-    # last saved one (the same compile).
-    runs-on: ubuntu-24.04
-    timeout-minutes: 180
-    env:
-      CCACHE_DIR: ${{ github.workspace }}/.ccache
-      CCACHE_MAXSIZE: 3G
-      CMAKE_C_COMPILER_LAUNCHER: ccache
-      CMAKE_CXX_COMPILER_LAUNCHER: ccache
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: true
-          fetch-depth: 0
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Install build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            ninja-build cmake ccache gcc-aarch64-linux-gnu
-          rustup target add aarch64-linux-android
-          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --install \
-            'ndk;26.3.11579264' 'ndk;29.0.14206865' > /dev/null
-
-      - name: Dawn's pinned commit
-        id: dawn
-        run: echo "ref=$(sed -n 's/.*MELEE_DAWN_REF:-\([0-9a-f]*\)}.*/\1/p' tools/build_android.sh)" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/cache@v4
-        with:
-          path: build/dawn-src
-          key: dawn-src-${{ steps.dawn.outputs.ref }}
-
-      - uses: actions/cache@v4
-        with:
-          path: .ccache
-          key: aura-ccache-${{ steps.dawn.outputs.ref }}-${{ github.sha }}
-          restore-keys: |
-            aura-ccache-${{ steps.dawn.outputs.ref }}-
-            quest-ccache-${{ steps.dawn.outputs.ref }}-
-
-      - name: Build APK
-        env:
-          MELEE_XR: aura
-          # Without the signing secrets (a fork), sign with a throwaway key
-          # rather than fail; never for a release, whose APK the updater must
-          # be able to install over the last one.
-          MELEE_SIGN_FALLBACK: ${{ github.ref_type != 'tag' && 'throwaway' || '' }}
-          MELEE_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
-          MELEE_KEYSTORE_BASE64: ${{ secrets.MELEE_KEYSTORE_BASE64 }}
-          MELEE_KEYSTORE_PASSWORD: ${{ secrets.MELEE_KEYSTORE_PASSWORD }}
-          MELEE_KEY_ALIAS: ${{ secrets.MELEE_KEY_ALIAS }}
-          MELEE_KEY_PASSWORD: ${{ secrets.MELEE_KEY_PASSWORD }}
-          MELEE_SLIPPI_FIREBASE_KEY: ${{ secrets.MELEE_SLIPPI_FIREBASE_KEY }}
-          MELEE_SLIPPI_GRAPHQL_ENDPOINT: ${{ secrets.MELEE_SLIPPI_GRAPHQL_ENDPOINT }}
-          XELEE_LOGS_URL: ${{ secrets.XELEE_LOGS_URL }}
-          XELEENET_URL: ${{ inputs.xeleenet_url || vars.XELEENET_URL }}
-        run: |
-          # The quest job checks the secrets a release needs.
-          export ANDROID_NDK_HOME="${ANDROID_HOME}/ndk/26.3.11579264"
-          export MELEE_XR_NDK_HOME="${ANDROID_HOME}/ndk/29.0.14206865"
-          ccache --zero-stats
-          tools/build_android.sh
-          ccache --show-stats
-
-      - uses: actions/upload-artifact@v4
-        with:
           name: xelee-aura
           path: dist/Xelee-Aura-arm64.apk
           if-no-files-found: error
 
-  linux:
-    name: Linux AppImage
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    env:
-      CCACHE_DIR: ${{ github.workspace }}/.ccache
-      CCACHE_MAXSIZE: 2G
-      CMAKE_C_COMPILER_LAUNCHER: ccache
-      CMAKE_CXX_COMPILER_LAUNCHER: ccache
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: true
-          # The tags and the history: an untagged build's version is the newest
-          # tag and the commits since (cmake/AppVersion.cmake).
-          fetch-depth: 0
-
-      - name: Install build dependencies
-        run: |
-          sudo apt-get update
-          # build.yml's linux job, plus ccache. SDL3 is not in Ubuntu 24.04,
-          # so aurora builds it from source (AURORA_SDL3_PROVIDER=vendor);
-          # these are its X11/Wayland/audio deps.
-          sudo apt-get install -y --no-install-recommends \
-            build-essential ninja-build cmake pkg-config ccache \
-            libssl-dev libcurl4-openssl-dev zip file desktop-file-utils \
-            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev \
-            libxfixes-dev libxss-dev libxkbcommon-dev libxtst-dev \
-            libwayland-dev wayland-protocols libdecor-0-dev \
-            libasound2-dev libpulse-dev libdbus-1-dev libudev-dev \
-            libgl1-mesa-dev libegl1-mesa-dev libgbm-dev \
-            libusb-1.0-0-dev
-
-      - uses: actions/cache@v4
-        with:
-          path: .ccache
-          key: linux-ccache-${{ github.sha }}
-          restore-keys: linux-ccache-
-
-      - name: Build AppImage
-        env:
-          MELEE_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
-          MELEE_SLIPPI_FIREBASE_KEY: ${{ secrets.MELEE_SLIPPI_FIREBASE_KEY }}
-          MELEE_SLIPPI_GRAPHQL_ENDPOINT: ${{ secrets.MELEE_SLIPPI_GRAPHQL_ENDPOINT }}
-          XELEE_LOGS_URL: ${{ secrets.XELEE_LOGS_URL }}
-          XELEENET_URL: ${{ inputs.xeleenet_url || vars.XELEENET_URL }}
-        run: |
-          # The quest job checks the secrets a release needs.
-          ccache --zero-stats
-          tools/package_linux.sh
-          ccache --show-stats
-
-      - name: Smoke test (disc-free subset)
-        run: python3 tools/smoke_test.py --no-disc
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: xelee-linux
-          path: |
-            dist/Xelee-x86_64.AppImage
-            dist/xelee-linux-x86_64.tar.gz
-          if-no-files-found: error
-
-  android:
-    name: Android APK (phones and tablets)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    env:
-      CCACHE_DIR: ${{ github.workspace }}/.ccache
-      CCACHE_MAXSIZE: 2G
-      CMAKE_C_COMPILER_LAUNCHER: ccache
-      CMAKE_CXX_COMPILER_LAUNCHER: ccache
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: true
-          # The tags and the history: an untagged build's version is the newest
-          # tag and the commits since (cmake/AppVersion.cmake).
-          fetch-depth: 0
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Install build dependencies
-        run: |
-          sudo apt-get update
-          # As the quest job: the aarch64 GCC for the decomp, Rust for nod.
-          # No Dawn from source here: the flat build uses Aurora's packaged one.
-          sudo apt-get install -y --no-install-recommends \
-            ninja-build cmake ccache gcc-aarch64-linux-gnu
-          rustup target add aarch64-linux-android
-          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;26.3.11579264' > /dev/null
-
-      - uses: actions/cache@v4
-        with:
-          path: .ccache
-          key: android-ccache-${{ github.sha }}
-          restore-keys: android-ccache-
-
-      - name: Build APK
-        env:
-          MELEE_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
-          MELEE_KEYSTORE_BASE64: ${{ secrets.MELEE_KEYSTORE_BASE64 }}
-          MELEE_KEYSTORE_PASSWORD: ${{ secrets.MELEE_KEYSTORE_PASSWORD }}
-          MELEE_KEY_ALIAS: ${{ secrets.MELEE_KEY_ALIAS }}
-          MELEE_KEY_PASSWORD: ${{ secrets.MELEE_KEY_PASSWORD }}
-          MELEE_SLIPPI_FIREBASE_KEY: ${{ secrets.MELEE_SLIPPI_FIREBASE_KEY }}
-          MELEE_SLIPPI_GRAPHQL_ENDPOINT: ${{ secrets.MELEE_SLIPPI_GRAPHQL_ENDPOINT }}
-          XELEE_LOGS_URL: ${{ secrets.XELEE_LOGS_URL }}
-          XELEENET_URL: ${{ inputs.xeleenet_url || vars.XELEENET_URL }}
-        run: |
-          # The quest job checks the secrets a release needs.
-          export ANDROID_NDK_HOME="${ANDROID_HOME}/ndk/26.3.11579264"
-          ccache --zero-stats
-          tools/build_android.sh
-          ccache --show-stats
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: xelee-android
-          path: dist/Xelee-Android-arm64.apk
-          if-no-files-found: error
-
-  windows:
-    name: Windows x86-64
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    env:
-      CCACHE_DIR: ${{ github.workspace }}/.ccache
-      CCACHE_MAXSIZE: 2G
-      CMAKE_C_COMPILER_LAUNCHER: ccache
-      CMAKE_CXX_COMPILER_LAUNCHER: ccache
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: true
-          # The tags and the history: an untagged build's version is the newest
-          # tag and the commits since (cmake/AppVersion.cmake).
-          fetch-depth: 0
-
-      - name: Install build tools
-        run: |
-          sudo apt-get update
-          # Cross-built with MinGW-w64 (tools/package_windows.sh).
-          sudo apt-get install -y --no-install-recommends \
-            ninja-build cmake ccache zip cabextract curl mingw-w64
-          # aurora's C++20 code needs std::thread, which only the POSIX
-          # threading model provides; Ubuntu defaults some links to win32.
-          sudo update-alternatives --set x86_64-w64-mingw32-gcc /usr/bin/x86_64-w64-mingw32-gcc-posix
-          sudo update-alternatives --set x86_64-w64-mingw32-g++ /usr/bin/x86_64-w64-mingw32-g++-posix
-
-      - uses: actions/cache@v4
-        with:
-          path: .ccache
-          key: windows-ccache-${{ github.sha }}
-          restore-keys: windows-ccache-
-
-      - name: Build and package
-        env:
-          TARGET_ARCH: x86_64
-          MELEE_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
-          MELEE_SLIPPI_FIREBASE_KEY: ${{ secrets.MELEE_SLIPPI_FIREBASE_KEY }}
-          MELEE_SLIPPI_GRAPHQL_ENDPOINT: ${{ secrets.MELEE_SLIPPI_GRAPHQL_ENDPOINT }}
-          XELEE_LOGS_URL: ${{ secrets.XELEE_LOGS_URL }}
-          XELEENET_URL: ${{ inputs.xeleenet_url || vars.XELEENET_URL }}
-        run: |
-          ccache --zero-stats
-          tools/package_windows.sh
-          ccache --show-stats
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: xelee-windows
-          path: dist/Xelee-Windows-x86_64.zip
-          if-no-files-found: error
-
-  macos:
-    # Pushes to main, release tags and hand runs; not pull requests.
-    if: github.event_name != 'pull_request'
-    name: macOS (${{ matrix.arch }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # macos-15: macos-26's arm64 machines went unassigned twice
-          # (2026-11-04, "capacity constraints"), which holds up a release.
-          - arch: arm64
-            runner: macos-15
-          - arch: x86_64
-            runner: macos-15-intel
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 150
-    # macos-15-intel is on GitHub's deprecation path: Intel never fails the run.
-    continue-on-error: ${{ matrix.arch == 'x86_64' }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: true
-          # The tags and the history: an untagged build's version is the newest
-          # tag and the commits since (cmake/AppVersion.cmake).
-          fetch-depth: 0
-
-      - name: Install build dependencies
-        run: |
-          xcodebuild -version
-          # Apple clang builds the C++; the decomp's C needs GCC for
-          # scalar_storage_order, so tools/gcc_launcher.py routes melee_game
-          # through Homebrew's gcc. package_macos.sh bundles the dylibs.
-          brew install gcc cmake ninja zstd libpng freetype
-
-      - name: Build and package
-        env:
-          MELEE_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || inputs.version || '' }}
-          MELEE_SLIPPI_FIREBASE_KEY: ${{ secrets.MELEE_SLIPPI_FIREBASE_KEY }}
-          MELEE_SLIPPI_GRAPHQL_ENDPOINT: ${{ secrets.MELEE_SLIPPI_GRAPHQL_ENDPOINT }}
-          XELEE_LOGS_URL: ${{ secrets.XELEE_LOGS_URL }}
-          XELEENET_URL: ${{ inputs.xeleenet_url || vars.XELEENET_URL }}
-        # No version override: cmake/AppVersion.cmake names an untagged build
-        # (newest tag, commits, 9-digit hash) the same as on every other
-        # platform, and package_macos.sh puts that one in Info.plist. A
-        # git describe here gave a shorter hash, and XeleeNet kept the Mac
-        # out of the other builds' lobbies.
-        run: tools/package_macos.sh
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: xelee-macos-${{ matrix.arch }}
-          path: dist/Xelee-macOS-${{ matrix.arch }}.zip
-          if-no-files-found: error
-
   release:
     name: Publish release
-    needs: [quest, aura, linux, android, windows, macos]
+    needs: [aura]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     permissions:
@@ -466,34 +145,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: xelee-quest
-          path: artifacts
-
-      - uses: actions/download-artifact@v4
-        with:
           name: xelee-aura
-          path: artifacts
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: xelee-linux
-          path: artifacts
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: xelee-android
-          path: artifacts
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: xelee-windows
-          path: artifacts
-
-      # Both Macs' zips; Intel may be missing (its job may fail, see macos).
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: xelee-macos-*
-          merge-multiple: true
           path: artifacts
 
       - name: Publish
@@ -503,15 +155,10 @@ jobs:
           # A tag containing a hyphen (v0.1.0-beta) is a prerelease.
           prerelease=""
           [[ "${GITHUB_REF_NAME}" == *-* ]] && prerelease="--prerelease"
+          # --notes goes above the notes GitHub generates from the commits.
           gh release create "${GITHUB_REF_NAME}" \
             --title "Xelee ${GITHUB_REF_NAME}" \
-            --notes-file .github/QUEST_RELEASE_NOTES.md \
+            --notes "Xelee for the XREAL Aura (Android XR). You need your own Super Smash Bros. Melee NTSC-U 1.02 disc image. Install with \`adb install Xelee-Aura-arm64.apk\` (docs/aura-xr.md); after that, the launcher's updater offers new releases." \
             --generate-notes \
             ${prerelease} \
-            artifacts/Xelee-Quest-arm64.apk \
-            artifacts/Xelee-Aura-arm64.apk \
-            artifacts/Xelee-Android-arm64.apk \
-            artifacts/Xelee-Windows-x86_64.zip \
-            artifacts/Xelee-x86_64.AppImage \
-            artifacts/xelee-linux-x86_64.tar.gz \
-            artifacts/Xelee-macOS-*.zip
+            artifacts/Xelee-Aura-arm64.apk

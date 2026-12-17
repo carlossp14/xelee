@@ -4,28 +4,27 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 ANDROID_DIR="${ROOT_DIR}/platforms/android"
-# MELEE_XR=1 (or quest): Meta Quest mixed-reality build. The game is shown on
-# a virtual screen over passthrough through OpenXR (extern/aurora/lib/xr); it
-# builds in its own directory and packages the Khronos OpenXR loader and the
-# XR manifest overlay (platforms/android/app/src/xr).
-# MELEE_XR=aura: XREAL Aura (Android XR) build. The same native build, in the
-# same directory; only the manifest overlay (platforms/android/app/src/aura)
-# and the APK's name differ (docs/aura-xr.md).
+# MELEE_XR=aura (or 1): the XREAL Aura (Android XR) build, this fork's XR
+# build (docs/aura-xr.md). The game presents through OpenXR
+# (extern/aurora/lib/xr); it builds in its own directory and packages the
+# Khronos OpenXR loader and the Android XR manifest overlay
+# (platforms/android/app/src/aura).
+# MELEE_XR=0 (the default): the flat build for phones and tablets, which CI no
+# longer builds.
 MELEE_XR="${MELEE_XR:-0}"
 case "${MELEE_XR}" in
-    0) XR_DEVICE="" ;;
-    1|quest) XR_DEVICE=quest ;;
-    aura) XR_DEVICE=aura ;;
-    *) echo "error: MELEE_XR must be 0, 1 (or quest) or aura, not ${MELEE_XR}" >&2; exit 1 ;;
+    0) XR_BUILD=0 ;;
+    1|aura) XR_BUILD=1 ;;
+    *) echo "error: MELEE_XR must be 0, or aura (or 1), not ${MELEE_XR}" >&2; exit 1 ;;
 esac
 XR_CMAKE_ARGS=()
 XR_GRADLE_ARGS=()
 APK_NAME=Xelee-Android-arm64.apk
 DEFAULT_BUILD_DIR="${ROOT_DIR}/build/android-arm64"
-if [[ -n "${XR_DEVICE}" ]]; then
+if [[ "${XR_BUILD}" == 1 ]]; then
     # The XR build renders into OpenXR's swapchain images on Dawn's own device,
-    # which needs Dawn built from the melee-xr fork (single-device hooks; see
-    # docs/quest-xr.md). MELEE_DAWN_SOURCE: a checkout of that branch.
+    # which needs Dawn built from the melee-xr fork (single-device hooks).
+    # MELEE_DAWN_SOURCE: a checkout of that branch.
     # Without one, the pinned commit of github.com/rhythmerc/dawn (branch
     # melee-xr) is cloned into build/dawn-src with its dependencies.
     MELEE_DAWN_REPO="${MELEE_DAWN_REPO:-https://github.com/rhythmerc/dawn.git}"
@@ -52,12 +51,8 @@ if [[ -n "${XR_DEVICE}" ]]; then
     XR_CMAKE_ARGS=(-DAURORA_ENABLE_OPENXR=ON -DAURORA_DAWN_PROVIDER=vendor
         "-DFETCHCONTENT_SOURCE_DIR_DAWN=${MELEE_DAWN_SOURCE}" -DDAWN_SUPPORTS_CXX_MODULES=OFF
         -DDAWN_BUILD_PROTOBUF=OFF -DTINT_BUILD_IR_BINARY=OFF)
-    XR_GRADLE_ARGS=(-Pmelee.xr=true "-Pmelee.xr.device=${XR_DEVICE}")
-    if [[ "${XR_DEVICE}" == aura ]]; then
-        APK_NAME=Xelee-Aura-arm64.apk  # the release asset the Aura updater looks for
-    else
-        APK_NAME=Xelee-Quest-arm64.apk  # the release asset the Quest updater looks for
-    fi
+    XR_GRADLE_ARGS=(-Pmelee.xr=true)
+    APK_NAME=Xelee-Aura-arm64.apk  # the release asset the Aura updater looks for
     DEFAULT_BUILD_DIR="${ROOT_DIR}/build/android-arm64-xr"
 fi
 BUILD_DIR="${BUILD_DIR:-${DEFAULT_BUILD_DIR}}"
@@ -73,7 +68,7 @@ if [[ ! -d "${ANDROID_NDK_HOME}" ]]; then
 fi
 # The XR build compiles Dawn from source, which needs C++20 aggregate CTAD:
 # NDK r28 or newer (r26's Clang 17 rejects Tint). Prefer the newest installed.
-if [[ -n "${XR_DEVICE}" ]]; then
+if [[ "${XR_BUILD}" == 1 ]]; then
     ndk_major() { sed -n 's/^Pkg.Revision *= *\([0-9]*\).*/\1/p' "$1/source.properties" 2>/dev/null; }
     if (( $(ndk_major "${ANDROID_NDK_HOME}") < 28 )); then
         # MELEE_XR_NDK_HOME pins it (CI: r29, as local builds use; a runner's
@@ -142,14 +137,14 @@ cp -r "${ROOT_DIR}/resources/"* "${ANDROID_DIR}/app/src/main/assets/resources/"
 # it would only have it merged into pipeline_cache.db and dropped again.
 rm -f "${ANDROID_DIR}/app/src/main/assets/initial_pipeline_cache.db" \
     "${ANDROID_DIR}/app/src/main/assets/resources/initial_pipeline_cache.db"
-# The Quest build ships its own seed instead, recorded on a Quest 3
-# (platforms/android/quest-pipeline-cache.db): the pipelines, the pairs its
-# draws asked for and its built-on-device marks. A fresh install's launcher
-# precompiles them into Dawn's cache before the first fight. Regenerate it
-# from a headset's pipeline_cache.db when the GX config version changes.
-# The Aura build ships it too until it has a seed of its own.
-if [[ -n "${XR_DEVICE}" ]]; then
-    cp "${ANDROID_DIR}/quest-pipeline-cache.db" "${ANDROID_DIR}/app/src/main/assets/initial_pipeline_cache.db"
+# The XR build ships its own seed instead (platforms/android/xr-pipeline-cache.db):
+# the pipelines, the pairs its draws asked for and its built-on-device marks.
+# A fresh install's launcher precompiles them into Dawn's cache before the
+# first fight. It was recorded on the upstream project's Meta Quest 3, not on
+# an Aura: replace it with one from an Aura's pipeline_cache.db, which also
+# has to happen when the GX config version changes.
+if [[ "${XR_BUILD}" == 1 ]]; then
+    cp "${ANDROID_DIR}/xr-pipeline-cache.db" "${ANDROID_DIR}/app/src/main/assets/initial_pipeline_cache.db"
 fi
 
 mkdir -p "${ANDROID_DIR}/app/src/main/jniLibs/arm64-v8a"

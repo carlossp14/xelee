@@ -14,7 +14,6 @@ docs/*
 !docs/debugging.md
 !docs/porting-notes.md
 !docs/testing.md
-!docs/quest-xr.md
 !docs/aura-xr.md
 !docs/xr-3d-plan.md
 !docs/xr-frame-rate-plan.md

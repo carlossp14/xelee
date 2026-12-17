@@ -340,10 +340,8 @@ std::vector<Release> parse_github_releases(std::string_view json) {
 
 std::string_view current_platform() {
 #if defined(__ANDROID__) && defined(AURORA_ENABLE_OPENXR)
-    /* One XR library for both headsets: the XREAL Aura's build says so at
-     * run time (pc_xr_device_aura) and takes its own APK, never the Quest's,
-     * which has the same package name. */
-    return pc_xr_device_aura() ? "Aura" : "Quest";
+    /* The XR build is the XREAL Aura's, and takes its own APK. */
+    return "Aura";
 #elif defined(__ANDROID__)
     return "Android";
 #elif defined(_WIN32)
@@ -386,8 +384,6 @@ std::string select_best_asset(const std::vector<Asset>& assets, std::string& out
         names = {"Xelee-" + linux_arch + ".AppImage", "xelee-linux-" + linux_arch + ".tar.gz"};
     } else if (platform == "Windows" || platform == "macOS") {
         names = {"Xelee-" + std::string(platform) + "-" + arch + ".zip"};
-    } else if (platform == "Quest") {
-        names = {"Xelee-Quest-" + arch + ".apk"};
     } else if (platform == "Aura") {
         names = {"Xelee-Aura-" + arch + ".apk"};
     } else if (platform == "Android") {
@@ -673,8 +669,7 @@ void check_for_updates_async(bool include_prereleases) {
         g_updater_state.latest_release.name = std::string("Xelee ") + fake;
         g_updater_state.latest_release.body = "A test release (MELEE_UPDATER_FAKE).";
         g_updater_state.latest_release.prerelease = std::strchr(fake, '-') != nullptr;
-        g_updater_state.target_asset_name =
-            current_platform() == "Aura" ? "Xelee-Aura-arm64.apk" : "Xelee-Quest-arm64.apk";
+        g_updater_state.target_asset_name = "Xelee-Aura-arm64.apk";
         return;
     }
     {

@@ -3,7 +3,7 @@
  * place; the settings are settings.h's, the launcher's own),
  * pc_gameplay_screen (menu_screen.h). The fights' rules: UCF, Slippi's
  * fixes, the C-stick in 1P, hazardless stages and (on a screen) the free
- * camera; on the Quest the stage's placing, Before each fight and Place
+ * camera; on the Aura the stage's placing, Before each fight and Place
  * stage now; then progress: Unlock everything, and Clear game progress,
  * which opens Melee's Erase Data page. Each applies as the game runs. Rows
  * on the Options pages' engine (settings_page.hpp), in the native page of
@@ -76,11 +76,11 @@ std::vector<Row> rows() {
     v.push_back(toggle(nullptr, "Hazardless stages",
                        "Pokemon Stadium keeps its neutral form, with no transformations.",
                        &PcGameplaySettings::frozen_stadium, "MELEE_FROZEN_STADIUM"));
-    const bool quest = pc_settings_quest();
-    if (!quest)
+    const bool aura = pc_settings_aura();
+    if (!aura)
         v.push_back(toggle(nullptr, "Free camera", "Free the pause camera's rotation and zoom.",
                            &PcGameplaySettings::free_camera));
-    if (quest || pc_xr_place_available()) {
+    if (aura || pc_xr_place_available()) {
         Row hold = toggle("STAGE", "Before each fight",
                           "Hold each fight's first frame to place the stage, or start right away.",
                           &PcGameplaySettings::place_hold);

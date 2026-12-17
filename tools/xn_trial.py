@@ -5,27 +5,27 @@ desktop instead of Cloudflare.
 
     tools/xn_trial.py serve                       the lobby service (and STUN) for every network
     tools/xn_trial.py menu --url URL              a desktop game, driven by hand in the menus
-    tools/xn_trial.py quest-menu --url URL        the Quest, the same (adb), then Play
+    tools/xn_trial.py aura-menu --url URL         the Aura, the same (adb), then Play
     tools/xn_trial.py host [--seats 3]            the host's game; prints the code
     tools/xn_trial.py join CODE --url URL         a desktop guest
-    tools/xn_trial.py quest CODE --url URL        a Quest guest (adb), then Play
-    tools/xn_trial.py quest-clean                 take the trial off the Quest
+    tools/xn_trial.py aura CODE --url URL         an Aura guest (adb), then Play
+    tools/xn_trial.py aura-clean                  take the trial off the Aura
     tools/xn_trial.py bundle                      zip the desktop build for another machine
 
 `serve` listens on every interface and prints its LAN, tailnet and (when
 `tailscale funnel --bg 8790` is on) public URLs. A guest at home uses the LAN
 one; one elsewhere (a phone hotspot) the tailnet or Funnel one. `menu` and
-`quest-menu` play through Online Mode > XeleeNet (Host, Join) by hand: every
+`aura-menu` play through Online Mode > XeleeNet (Host, Join) by hand: every
 device only needs the URL and the same build tag. Only the lobby calls go that way: the games punch their own links over
 the internet (net_punch.c).
 
 Every player runs the same MELEE_APP_REV (the service only seats players on the
 same build) and MELEE_DEBUG_VS=human<seats>: once everyone is in, the host's
 Start at the title goes straight into a match for all. Each desktop's log goes
-to ~/xn-trial-<role>.log; the Quest's is logcat. The Quest reads its settings
-from melee-env.txt at boot, so `quest` adds them there (between markers, the
-rest of the file kept) and `quest-clean` takes them out again -- until then,
-every launch of the game on the Quest tries to join.
+to ~/xn-trial-<role>.log; the Aura's is logcat. The Aura reads its settings
+from melee-env.txt at boot, so `aura` adds them there (between markers, the
+rest of the file kept) and `aura-clean` takes them out again -- until then,
+every launch of the game on the Aura tries to join.
 """
 import argparse
 import os
@@ -40,7 +40,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 PORT = 8790  # not 8787: the tailnet share listens there
 REV = "xn-trial"
-QUEST_ENV = "/sdcard/Android/data/dev.melee.game/files/melee-env.txt"
+AURA_ENV = "/sdcard/Android/data/dev.melee.game/files/melee-env.txt"
 BEGIN, END = "# xn-trial begin", "# xn-trial end"
 DEFAULT_DISC = os.path.expanduser("~/Downloads/Super Smash Bros. Melee (USA) (En,Ja) (Rev 2).iso")
 
@@ -153,8 +153,8 @@ def adb(*a, check=True, **kw):
     return subprocess.run(["adb", *a], check=check, capture_output=True, text=True, **kw)
 
 
-def quest_env_lines():
-    r = adb("shell", f"cat {QUEST_ENV} 2>/dev/null", check=False)
+def aura_env_lines():
+    r = adb("shell", f"cat {AURA_ENV} 2>/dev/null", check=False)
     text = r.stdout if r.returncode == 0 else ""
     out, skip = [], False
     for line in text.splitlines():
@@ -167,24 +167,24 @@ def quest_env_lines():
     return out
 
 
-def quest_write(lines):
+def aura_write(lines):
     with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f:
         f.write("\n".join(lines) + ("\n" if lines else ""))
         path = f.name
     try:
-        adb("push", path, QUEST_ENV)
+        adb("push", path, AURA_ENV)
     finally:
         os.unlink(path)
 
 
-def quest(args, env=None):
-    kept = quest_env_lines()
+def aura(args, env=None):
+    kept = aura_env_lines()
     if env is None:
-        env = trial_env(f"join:{args.code}", args.url, args.seats, args.name or "QUEST", args.wait)
-        print(f"The Quest joins {args.code} at its next launch. Start Xelee and press Play.")
+        env = trial_env(f"join:{args.code}", args.url, args.seats, args.name or "AURA", args.wait)
+        print(f"The Aura joins {args.code} at its next launch. Start Xelee and press Play.")
     else:
-        print("The Quest reaches the service at its next launch. Start Xelee and press Play.")
-    quest_write(kept + [BEGIN] + [f"{k}={v}" for k, v in env.items()] + [END])
+        print("The Aura reaches the service at its next launch. Start Xelee and press Play.")
+    aura_write(kept + [BEGIN] + [f"{k}={v}" for k, v in env.items()] + [END])
     print("Its connect phase, from logcat:\n", flush=True)
     adb("logcat", "-c", check=False)
     try:
@@ -195,12 +195,12 @@ def quest(args, env=None):
                 print(line.rstrip(), flush=True)
     except KeyboardInterrupt:
         pass
-    print("\nRun `tools/xn_trial.py quest-clean` when you're done, or every launch tries to join.")
+    print("\nRun `tools/xn_trial.py aura-clean` when you're done, or every launch tries to join.")
 
 
-def quest_clean(args):
-    quest_write(quest_env_lines())
-    print("The trial is off the Quest; the rest of its melee-env.txt is as it was.")
+def aura_clean(args):
+    aura_write(aura_env_lines())
+    print("The trial is off the Aura; the rest of its melee-env.txt is as it was.")
 
 
 README = """Xelee XeleeNet trial build (feat/xelee-net {rev})
@@ -256,7 +256,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("serve")
-    for name in ("host", "join", "quest"):
+    for name in ("host", "join", "aura"):
         p = sub.add_parser(name)
         if name != "host":
             p.add_argument("code")
@@ -266,16 +266,16 @@ def main():
         p.add_argument("--seats", type=int, default=3, choices=(2, 3, 4))
         p.add_argument("--name", default="", help="up to 12 letters, digits, spaces")
         p.add_argument("--wait", type=float, default=10, help="minutes to wait for the others")
-        if name != "quest":
+        if name != "aura":
             p.add_argument("--exe", default="")
             p.add_argument("--disc", default=DEFAULT_DISC)
-    for name in ("menu", "quest-menu"):
+    for name in ("menu", "aura-menu"):
         p = sub.add_parser(name)
         p.add_argument("--url", required=True, help="the service, as `serve` printed it")
         if name == "menu":
             p.add_argument("--exe", default="")
             p.add_argument("--disc", default=DEFAULT_DISC)
-    sub.add_parser("quest-clean")
+    sub.add_parser("aura-clean")
     sub.add_parser("bundle")
     args = ap.parse_args()
     if args.cmd == "serve":
@@ -284,16 +284,16 @@ def main():
         play(args, "host", "host")
     elif args.cmd == "join":
         play(args, f"join:{args.code}", "join")
-    elif args.cmd == "quest":
-        quest(args)
+    elif args.cmd == "aura":
+        aura(args)
     elif args.cmd == "menu":
         play(args, None, "menu", menu_env(args.url))
-    elif args.cmd == "quest-menu":
-        quest(args, menu_env(args.url))
+    elif args.cmd == "aura-menu":
+        aura(args, menu_env(args.url))
     elif args.cmd == "bundle":
         bundle(args)
     else:
-        quest_clean(args)
+        aura_clean(args)
 
 
 if __name__ == "__main__":

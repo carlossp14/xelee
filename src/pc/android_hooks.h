@@ -33,40 +33,23 @@ void pc_android_multicast_lock_release(void);
  * through, nothing is drawn) while active. Safe to call from any thread. */
 void pc_android_set_launcher_active(bool active);
 
-/* Meta Quest hybrid builds (MELEE_XR=1, platforms/android/app/src/xr): the
- * launcher is a 2D panel (MeleeActivity) and the game runs in the immersive
- * MeleeXrActivity, in its own process.
+/* The XREAL Aura build (MELEE_XR=aura, platforms/android/app/src/aura;
+ * docs/aura-xr.md): the launcher is a Home Space panel (MeleeActivity) and
+ * the game runs in the Full Space MeleeXrActivity, in its own process.
  *
  * pc_android_is_xr_activity: true in the immersive activity's process.
  * pc_android_launch_xr: from the panel, start the immersive activity with
  *   this disc (path or content:// URI) and close the panel. False if it could
  *   not be asked to.
  * pc_android_launch_panel: from the immersive activity, reopen the launcher
- *   panel in the Home environment and close this activity. */
+ *   panel and close this activity. */
 bool pc_android_is_xr_activity(void);
-/* The XR build's headset (docs/aura-xr.md): true on the XREAL Aura (Android
- * XR), whose manifest overlay (platforms/android/app/src/aura) has both
- * activities set MELEE_XR_DEVICE=aura before the native library loads; false
- * on the Quest (unset) and everywhere else. Read once. Only UI and packaging
- * follow it (launcher rows, the updater's asset, Fight Controls' first page,
- * the logs' platform, the default arena position, and going back to the
- * panel when OpenXR fails): the XR layer goes by what the runtime offers. */
-int pc_xr_device_aura(void);
 bool pc_android_launch_xr(const char* disc);
 void pc_android_launch_panel(void);
 /* Options' Restart now (pc_restart): the game starts again with this disc
  * once this process has ended (MeleeActivity.restartGame). False if it could
  * not be asked to. */
 bool pc_android_restart(const char* disc);
-/* The passthrough cameras' permission (HEADSET_CAMERA), for Roomtone
- * lighting, from the launcher panel. pc_android_headset_camera_request asks
- * (the system's prompt, unless already granted); _result is then -1 while
- * asking, 0 declined, 1 granted, 2 declined and Android won't ask again.
- * pc_android_open_app_settings opens Xelee's page in the system settings. */
-bool pc_android_headset_camera_granted(void);
-void pc_android_headset_camera_request(void);
-int pc_android_headset_camera_result(void);
-void pc_android_open_app_settings(void);
 /* The updater (updater.cpp). pc_android_download: fetch url into path,
  * blocking (call from a worker thread); true when it all arrived.
  * pc_android_install_apk: hand the APK at path to the system installer,

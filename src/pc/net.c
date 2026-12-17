@@ -5174,7 +5174,7 @@ static bool take_refuse_test(void) {
  * (rollback_to), whose inputs it already has. A take copies the whole state
  * (7.7 MB in a fight) and a re-run took one for nearly every frame it
  * re-ran: on the headset, over half of a rollback frame's game-thread time
- * (tools/quest_net_bench.py, 2026-11-04), against ~0.7 ms per re-run tick.
+ * (upstream's headset net benchmark, 2026-11-04), against ~0.7 ms per re-run tick.
  * Measured there: every-frame 51.5 fps vs K=3 54.8 with every link at
  * 95 +-40 ms, the same within noise on lighter links; no desyncs. */
 static int snap_every(void) {

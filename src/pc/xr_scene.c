@@ -72,8 +72,8 @@ static const PartRule s_builtin_rules[] = {
     {GRKIND_PSTADIUM, 2, 3, 31, false},
 
     /* Survey of 2026-10-01 (desktop dumps; layer 2 is already out). Only the
-     * obvious stage/background splits; the rest are listed in
-     * docs/quest-xr.md. */
+     * obvious stage/background splits; the rest were listed in upstream's
+     * XR build notes (this repository's git history). */
     /* Fountain of Dreams: the vortex, pink sea and rings. */
     {0x0C, 1, -1, -1, false},
     /* Kongo Jungle: the jungle and cliffs around the waterfall. */
@@ -336,7 +336,7 @@ static const ClipRule s_clips[] = {
      * zones (x +-163, y -101 to 152) and 120 units either side of the
      * fight in z, dissolving past that, so the floats drift in and out and
      * their bodies end below the fight. Floats still pop in and out where
-     * the box shows them (docs/quest-xr.md); a tighter box (2026-10-10)
+     * the box shows them (upstream's XR build notes); a tighter box (2026-10-10)
      * was too awkward to play on. */
 #define PF_BOX(part)                                                                                       \
     CLIP_LEFT(0x11, part, -190.f, 60.f), CLIP_RIGHT(0x11, part, 190.f, 60.f), CLIP_BELOW(0x11, part, -110.f, 40.f), \

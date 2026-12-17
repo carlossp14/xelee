@@ -191,7 +191,7 @@ const char* pc_log_dir(void) {
 #if !defined(_WIN32)
 /* logcat is a RAM ring that a headset's power-off clears, and a desktop
  * console closes with the game, so a session left nothing to read
- * afterwards. Each process (on Quest the launcher panel and the game)
+ * afterwards. Each process (on the Aura the launcher panel and the game)
  * writes its own file. */
 static const char* default_log_path(void) {
     static char path[640];
@@ -697,9 +697,7 @@ MELEE_EXPORT int main(int argc, char* argv[]) {
      * (25 cm under the eyes at 70 cm, 19.7 deg down) would sit on its bottom
      * edge. 12 cm under at 90 cm is 7.6 deg down. melee-env.txt or the real
      * environment still win (0: no overwrite). */
-    if (pc_xr_device_aura()) {
-        SDL_setenv_unsafe("AURORA_XR_ARENA_POS", "0,-0.12,-0.9", 0);
-    }
+    SDL_setenv_unsafe("AURORA_XR_ARENA_POS", "0,-0.12,-0.9", 0);
 #endif
 #if defined(_WIN32)
     SetUnhandledExceptionFilter(crash_handler);
@@ -713,7 +711,7 @@ MELEE_EXPORT int main(int argc, char* argv[]) {
     s_argc = argc;
     s_argv = argv;
     const char* disc = NULL;
-    /* MELEE_NO_CARD: --no-card where there is no command line (Quest, via
+    /* MELEE_NO_CARD: --no-card where there is no command line (Android, via
      * melee-env.txt). Netplay peers must boot the same way, and a card that
      * prompts on one of them holds it in the boot scene (tools/xn_trial.py). */
     bool card = getenv("MELEE_NO_CARD") == NULL;
@@ -931,17 +929,12 @@ MELEE_EXPORT int main(int argc, char* argv[]) {
      * sits on top of it: leave the overlay inert until the game itself is
      * running, or it eats the taps meant for the disc picker. */
 #if defined(__ANDROID__) && defined(AURORA_ENABLE_OPENXR)
-    /* Meta Quest hybrid build (docs/quest-xr.md): the launcher is a 2D panel
-     * and the game runs in the immersive MeleeXrActivity. Nobody can use the
-     * launcher inside the headset, so an immersive start with no disc goes
-     * back to the panel instead. */
+    /* The XREAL Aura build (docs/aura-xr.md): the launcher is a Home Space
+     * panel and the game runs in the Full Space MeleeXrActivity. Nobody can
+     * use the launcher inside the immersive game, so an immersive start with
+     * no disc goes back to the panel instead. */
     const bool xr_activity = pc_android_is_xr_activity();
-    if (pc_xr_device_aura()) {
-        /* The XREAL Aura's overlay (docs/aura-xr.md): the Java side's
-         * MELEE_XR_DEVICE reached us. The Quest logs nothing here. */
-        pc_log_line("xr: XREAL Aura build (MELEE_XR_DEVICE=aura), the %s",
-                    xr_activity ? "game" : "panel");
-    }
+    pc_log_line("xr: XREAL Aura build, the %s", xr_activity ? "game" : "panel");
     if (xr_activity && disc == NULL) {
         pc_log_line("xr: no disc for the immersive activity; returning to the launcher panel");
         pc_android_launch_panel();

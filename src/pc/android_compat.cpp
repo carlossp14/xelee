@@ -4,9 +4,6 @@
  * __ANDROID__ is a no-op and callers need no #ifdef. */
 #include "android_hooks.h"
 
-#include <cstdlib>
-#include <cstring>
-
 #if defined(__ANDROID__)
 
 #include "pc.h"
@@ -186,33 +183,6 @@ void pc_android_set_launcher_active(bool active) {
     env->DeleteLocalRef(activity);
 }
 
-/* Call a method taking nothing and returning an int (or a boolean, as 0/1)
- * on the current activity; `fallback` when it can't. */
-static int call_activity_int(const char* name, const char* sig, int fallback) {
-    JNIEnv* env = (JNIEnv*)SDL_GetAndroidJNIEnv();
-    jobject activity = env != nullptr ? (jobject)SDL_GetAndroidActivity() : nullptr;
-    if (env == nullptr || activity == nullptr) {
-        return fallback;
-    }
-    int value = fallback;
-    jclass cls = env->GetObjectClass(activity);
-    jmethodID method = cls != nullptr ? env->GetMethodID(cls, name, sig) : nullptr;
-    if (method != nullptr) {
-        const int got = sig[2] == 'Z' ? (env->CallBooleanMethod(activity, method) ? 1 : 0)
-                                      : static_cast<int>(env->CallIntMethod(activity, method));
-        if (!threw(env, name)) {
-            value = got;
-        }
-    } else {
-        env->ExceptionClear();
-    }
-    if (cls != nullptr) {
-        env->DeleteLocalRef(cls);
-    }
-    env->DeleteLocalRef(activity);
-    return value;
-}
-
 /* Call a void method on the current activity (it posts to its UI thread). */
 static bool call_activity(const char* name, const char* sig, const char* arg) {
     JNIEnv* env = (JNIEnv*)SDL_GetAndroidJNIEnv();
@@ -290,58 +260,6 @@ bool pc_android_install_apk(const char* path) {
     return path != nullptr && path[0] != '\0' && call_activity("installApk", "(Ljava/lang/String;)V", path);
 }
 
-#ifdef AURORA_ENABLE_OPENXR
-#include <aurora/xr.h>
-
-/* dev.melee.RoomCapture (the Quest build's room capture, in the immersive
- * game's process): whether a capture runs, the camera's calibration, and
- * each frame's grid of mean colour, for XR room lighting
- * (aurora_xr_room_capture_*). */
-extern "C" JNIEXPORT jint JNICALL Java_dev_melee_RoomCapture_nativeWanted(JNIEnv*, jclass) {
-    return aurora_xr_room_capture_wanted();
-}
-
-extern "C" JNIEXPORT void JNICALL Java_dev_melee_RoomCapture_nativeCamera(JNIEnv* env, jclass, jfloatArray rotation,
-    jfloatArray translation, jfloatArray intrinsics, jint sensor_w, jint sensor_h, jint width, jint height) {
-    float q[4] = {0.f, 0.f, 0.f, 1.f}, t[3] = {0.f, 0.f, 0.f}, k[5] = {0.f, 0.f, 0.f, 0.f, 0.f};
-    if (env->GetArrayLength(rotation) >= 4)
-        env->GetFloatArrayRegion(rotation, 0, 4, q);
-    if (env->GetArrayLength(translation) >= 3)
-        env->GetFloatArrayRegion(translation, 0, 3, t);
-    if (env->GetArrayLength(intrinsics) >= 4)
-        env->GetFloatArrayRegion(intrinsics, 0, 4, k);
-    aurora_xr_room_capture_camera(q, t, k, sensor_w, sensor_h, width, height);
-}
-
-extern "C" JNIEXPORT void JNICALL Java_dev_melee_RoomCapture_nativeFrame(JNIEnv* env, jclass, jfloatArray rgb,
-    jint cols, jint rows, jfloat exposure_ms, jfloat iso) {
-    const jsize n = env->GetArrayLength(rgb);
-    if (cols <= 0 || rows <= 0 || n < cols * rows * 4)
-        return;
-    jfloat* p = env->GetFloatArrayElements(rgb, nullptr);
-    if (p == nullptr)
-        return;
-    aurora_xr_room_capture_frame(p, cols, rows, exposure_ms, iso);
-    env->ReleaseFloatArrayElements(rgb, p, JNI_ABORT);
-}
-#endif
-
-bool pc_android_headset_camera_granted(void) {
-    return call_activity_int("hasHeadsetCamera", "()Z", 0) != 0;
-}
-
-void pc_android_headset_camera_request(void) {
-    call_activity("requestHeadsetCamera", "()V", nullptr);
-}
-
-int pc_android_headset_camera_result(void) {
-    return call_activity_int("headsetCameraResult", "()I", 0);
-}
-
-void pc_android_open_app_settings(void) {
-    call_activity("openAppSettings", "()V", nullptr);
-}
-
 #else
 
 void pc_android_multicast_lock_acquire(void) {}
@@ -378,28 +296,5 @@ bool pc_android_install_apk(const char* path) {
     return false;
 }
 
-bool pc_android_headset_camera_granted(void) {
-    return true;
-}
-
-void pc_android_headset_camera_request(void) {}
-
-int pc_android_headset_camera_result(void) {
-    return 1;
-}
-
-void pc_android_open_app_settings(void) {}
-
 #endif
-
-/* On every platform: the variable is the whole contract (android_hooks.h),
- * and nothing sets it off the Aura. Set before the library loads, so the
- * first answer stands. */
-int pc_xr_device_aura(void) {
-    static const int aura = [] {
-        const char* v = std::getenv("MELEE_XR_DEVICE");
-        return v != nullptr && std::strcmp(v, "aura") == 0 ? 1 : 0;
-    }();
-    return aura;
-}
 

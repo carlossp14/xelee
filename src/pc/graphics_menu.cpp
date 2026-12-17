@@ -1,21 +1,16 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The Graphics screen (Options > Graphics, in the stock Sound row's
  * place; the settings are settings.h's, the launcher's own),
- * pc_graphics_screen (menu_screen.h). On the Quest: the eyes' resolution,
- * SpaceWarp, foveation, custom textures, the stage's shadow and the
- * lighting; on a screen: the window, sync, resolution, aspect, HUD, FPS
- * counter, anti-aliasing, post-processing, textures and the backend. The
- * lighting's Calibrate room light runs the room light calibration again
- * (src/pc/xr_calibrate.h) and comes back. What
- * only applies at launch (SpaceWarp, foveation, the lighting, anti-aliasing,
- * the backend) says so until then, and leaving the page offers to restart. Rows on the
- * Options pages' engine (settings_page.hpp), in the native page of
- * src/melee/mn/mnpage.c.
+ * pc_graphics_screen (menu_screen.h). On the XREAL Aura: the eyes'
+ * resolution, foveation and custom textures; on a screen: the window, sync,
+ * resolution, aspect, HUD, FPS counter, anti-aliasing, post-processing,
+ * textures and the backend. What only applies at launch (foveation,
+ * anti-aliasing, the backend) says so until then, and leaving the page
+ * offers to restart. Rows on the Options pages' engine (settings_page.hpp),
+ * in the native page of src/melee/mn/mnpage.c.
  */
 #include "settings.h"
 #include "settings_page.hpp"
-#include "xr_calibrate.h"
-#include "xr_place.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -31,8 +26,6 @@ using pc::settings::Row;
 PcGraphicsSettings s_g, s_launch;
 
 void save() { pc_settings_set_graphics(&s_g); }
-
-pc::settings::Page& page();
 
 Row toggle(const char* group, const char* name, const char* hint, bool PcGraphicsSettings::*field) {
     Row r;
@@ -77,105 +70,16 @@ Row choice(const char* group, const char* name, const char* hint, int PcGraphics
     return r;
 }
 
-// Lighting: Roomtone once the headset cameras may be used, the system asked
-// from here when they may not yet. At the next launch: Roomtone's pipelines
-// are its own, and switching mid-game left a fight to compile them.
-enum class Camera { Idle, Asking, Refused, Blocked };
-Camera s_camera = Camera::Idle;
-
-Row lighting() {
-    Row r = choice("ROOM", "Lighting",
-                   "How fights are lit. Vanilla is Melee's own. Roomtone uses your room's light; busy fights may drop frames.",
-                   &PcGraphicsSettings::xr_lighting, {0, 1}, {"Vanilla", "Roomtone (Beta)"});
-    r.set = [](int i) {
-        if (i == 1 && !pc_settings_camera_granted()) {
-            s_camera = Camera::Asking;
-            pc_settings_camera_request();
-            return;
-        }
-        s_camera = Camera::Idle;
-        s_g.xr_lighting = i;
-        save();
-    };
-    r.tick = [] {
-        if (s_camera != Camera::Asking)
-            return false;
-        const int answer = pc_settings_camera_result();
-        if (answer < 0)
-            return false;
-        if (answer == 1) {
-            s_camera = Camera::Idle;
-            s_g.xr_lighting = 1;
-            save();
-        } else {
-            s_camera = answer == 2 ? Camera::Blocked : Camera::Refused;
-        }
-        return true;
-    };
-    r.hint_now = []() -> const char* {
-        switch (s_camera) {
-        case Camera::Asking:
-            return "Roomtone measures your room's light with the cameras. The images never leave the headset.";
-        case Camera::Refused:
-            return "Roomtone needs the headset cameras. Lighting stays Vanilla.";
-        case Camera::Blocked:
-            return "Camera access is off for Xelee. Allow it in the headset's settings, then pick Roomtone.";
-        default:
-            return nullptr;
-        }
-    };
-    r.pending = [] { return s_g.xr_lighting != s_launch.xr_lighting; };
-    return r;
-}
-
-// Calibrate room light: the calibration again, Roomtone only (this launch's
-// lighting); beside it this launch's result. Restore defaults leaves it be.
-Row calibrate() {
-    Row r;
-    r.name = "Calibrate room light";
-    r.hint = "Look at your room's bright lights again. Worth doing when the light changes, like after dark.";
-    r.kind = Kind::Action;
-    r.get = [] { return 0; };
-    r.set = [](int) { page().go(PC_SCREEN_GO_CALIBRATE); };
-    r.label = [](int) { return std::string("Start"); };
-    r.available = [] { return s_launch.xr_lighting == 1 && pc_xr_place_available(); };
-    r.note = []() -> const char* {
-        if (s_launch.xr_lighting != 1)
-            return "";
-        static char text[24];
-        const int n = pc_xr_calibrate_result();
-        if (n < 0)
-            return "NOT YET";
-        if (n == 0)
-            return "NO LIGHT";
-        std::snprintf(text, sizeof text, n == 1 ? "%d LIGHT" : "%d LIGHTS", n);
-        return text;
-    };
-    r.hint_now = []() -> const char* {
-        if (s_launch.xr_lighting == 1)
-            return nullptr;
-        return s_g.xr_lighting == 1 ? "Roomtone starts after a restart." : "Roomtone only. Pick Roomtone above first.";
-    };
-    return r;
-}
-
-std::vector<Row> quest_rows() {
-    /* The XREAL Aura: no SpaceWarp (untested there), stage shadow (unseen on
-     * its additive display) or Roomtone (no cameras), as in the launcher;
-     * pc_launcher_configure keeps them off. */
-    const bool aura = pc_settings_aura();
+std::vector<Row> aura_rows() {
+    /* No SpaceWarp (untested on the Aura), stage shadow (unseen on its
+     * additive display) or Roomtone lighting (no camera access), as in the
+     * launcher; pc_launcher_configure keeps them off. */
     std::vector<Row> v;
     Row res = choice("PICTURE", "Resolution",
                      "How sharp the headset renders, against its recommended size. Dynamic follows the load.",
                      &PcGraphicsSettings::xr_resolution, {0, 80, 90, 100, 110, 120, 130},
                      {"Dynamic", "80%", "90%", "100%", "110%", "120%", "130%"});
     v.push_back(res);
-    Row sw = toggle(nullptr, "SpaceWarp",
-                    "The headset makes every other frame from the game's motion, smooth at 120 Hz.",
-                    &PcGraphicsSettings::xr_spacewarp);
-    sw.pending = [] { return s_g.xr_spacewarp != s_launch.xr_spacewarp; };
-    if (!aura)
-        v.push_back(sw);
     Row fov = choice(nullptr, "Foveated rendering (FFR)",
                      "The edges of each eye drawn at a lower resolution, leaving the GPU more room.",
                      &PcGraphicsSettings::xr_foveation, {0, 1, 2, 3}, {"Off", "Low", "Medium", "High"});
@@ -183,15 +87,6 @@ std::vector<Row> quest_rows() {
     v.push_back(fov);
     v.push_back(toggle(nullptr, "Custom HD textures", "Load replacement textures from the textures folder.",
                        &PcGraphicsSettings::custom_textures));
-    if (aura)
-        return v;
-    Row shadow = toggle("ROOM", "Stage shadow", "A soft shadow under the stage on the table it sits over.",
-                        &PcGraphicsSettings::xr_shadow);
-    v.push_back(shadow);
-    Row light = lighting();
-    light.group = nullptr;
-    v.push_back(light);
-    v.push_back(calibrate());
     return v;
 }
 
@@ -245,8 +140,7 @@ std::vector<Row> screen_rows() {
 std::vector<Row> rows() {
     pc_settings_graphics(&s_g);
     pc_settings_graphics_at_launch(&s_launch);
-    s_camera = Camera::Idle;
-    std::vector<Row> v = pc_settings_quest() ? quest_rows() : screen_rows();
+    std::vector<Row> v = pc_settings_aura() ? aura_rows() : screen_rows();
     Row reset;
     reset.name = "Restore defaults";
     reset.hint = "Put every graphics setting back to how a new install has it.";
@@ -260,8 +154,6 @@ std::vector<Row> rows() {
 }
 
 pc::settings::Page s_page("options-page.rml", rows);
-
-pc::settings::Page& page() { return s_page; }
 
 } // namespace
 

@@ -1,26 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Merged over src/main/AndroidManifest.xml in Aura builds
-     (-Pmelee.xr=true -Pmelee.xr.device=aura; tools/build_android.sh with
-     MELEE_XR=aura) instead of src/xr: an Android XR app (XREAL Aura) whose
-     launcher is an ordinary activity, which Android XR shows as a panel in
-     Home Space, and whose game is an OpenXR activity in Full Space; and, as
-     in src/xr, the entries the Khronos OpenXR loader needs to find the
-     system runtime. Nothing from Meta (metavr, com.oculus.*, horizonos.*,
-     android.hardware.vr.headtracking): Android XR lists that last one as an
-     unsupported feature. See docs/aura-xr.md. -->
+<!-- Merged over src/main/AndroidManifest.xml in the XR build
+     (-Pmelee.xr=true; tools/build_android.sh with MELEE_XR=aura): an Android
+     XR app (XREAL Aura) whose launcher is an ordinary activity, which Android
+     XR shows as a panel in Home Space, and whose game is an OpenXR activity
+     in Full Space; and the entries the Khronos OpenXR loader needs to find
+     the system runtime. No android.hardware.vr.headtracking: Android XR
+     lists it as an unsupported feature. See docs/aura-xr.md. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- An OpenXR runtime, version 1.0: aurora asks for XR_API_VERSION_1_0
-         (extern/aurora/lib/xr). Android XR's replacement for the Quest's
-         android.hardware.vr.headtracking. -->
+         (extern/aurora/lib/xr). -->
     <uses-feature android:name="android.software.xr.api.openxr"
         android:version="0x00010000" android:required="true" />
     <!-- Hands point, click menus and place the stage (XR_EXT_hand_tracking);
          fights need a gamepad, so the game runs without them. -->
     <uses-feature android:name="android.hardware.xr.input.hand_tracking" android:required="false" />
-    <!-- XR_EXT_hand_tracking. A runtime permission on Android XR (the Quest's
-         com.oculus one is not): asked for in the launcher panel
-         (MeleeActivity.requestXrPermissions). -->
+    <!-- XR_EXT_hand_tracking. A runtime permission on Android XR: asked for
+         in the launcher panel (MeleeActivity.requestXrPermissions). -->
     <uses-permission android:name="android.permission.HAND_TRACKING" />
 
     <uses-permission android:name="org.khronos.openxr.permission.OPENXR" />
@@ -38,24 +34,17 @@
              the APK still installs where it is missing. -->
         <uses-native-library android:name="libopenxr.google.so" android:required="false" />
 
-        <!-- Which headset this XR build is for: MeleeActivity exports it as
-             MELEE_XR_DEVICE before SDL starts (the native side's updater
-             asset, launcher rows and log name) and skips the Quest-only Java
-             paths. src/xr has none, which means quest. -->
-        <meta-data android:name="dev.melee.xr_device" android:value="aura" />
-
-        <!-- The launcher: an ordinary activity, so a panel in Home Space (the
-             Quest's com.oculus.intent.category.2D has no equivalent, and none
-             is needed). The main manifest's MAIN/LAUNCHER filter launches it;
-             launchPanel starts it directly. Play starts MeleeXrActivity and
-             closes the panel. -->
+        <!-- The launcher: an ordinary activity, so a panel in Home Space. The
+             main manifest's MAIN/LAUNCHER filter launches it; launchPanel
+             starts it directly. Play starts MeleeXrActivity and closes the
+             panel. -->
         <activity android:name="dev.melee.MeleeActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-            <!-- The Quest panel's size, which the launcher's layout fits
-                 without scrolling; a hint, if Android XR honours it. -->
+            <!-- A size the launcher's layout fits without scrolling; a hint,
+                 if Android XR honours it. -->
             <layout
                 android:defaultWidth="1024dp"
                 android:defaultHeight="640dp"

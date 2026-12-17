@@ -210,25 +210,25 @@ def send_logs(win, proc, config):
     close(win, proc)
 
 
-def quest_layout(win, proc, config):
-    """The Quest panel's layout (MELEE_LAUNCHER_PLATFORM=quest) at its default
+def aura_layout(win, proc, config):
+    """The Aura panel's layout (MELEE_LAUNCHER_PLATFORM=aura) at its default
     1280x800: the rows it has no use for are skipped, and Back is reachable
     without scrolling."""
     key(win, "Down")
     key(win, "Return")  # Graphics
     key(win, "Right")   # first row shown: Anisotropic filtering (the flat-screen rows are hidden)
     key(win, "Return")  # 16x -> 1x
-    assert "anisotropy 1\n" in config.read_text(), "the first Quest row was not Anisotropic filtering"
+    assert "anisotropy 1\n" in config.read_text(), "the first Aura row was not Anisotropic filtering"
     key(win, "Escape")
     key(win, "Down", 3)  # Audio -> Gameplay -> Online (Controls is hidden)
-    screenshot(win, "quest-online")
-    key(win, "Down")     # Launcher: Interface size only (no updates on the Quest)
-    screenshot(win, "quest-launcher")
+    screenshot(win, "aura-online")
+    key(win, "Down")     # Launcher
+    screenshot(win, "aura-launcher")
     key(win, "Down")     # Back
     key(win, "Return")
     key(win, "Down")     # Settings -> Quit
     key(win, "Return")
-    assert proc.wait(timeout=20) == 0, "Back and Quit were not reachable in the Quest layout"
+    assert proc.wait(timeout=20) == 0, "Back and Quit were not reachable in the Aura layout"
 
 
 def picker_cancel(win, proc, config):
@@ -269,7 +269,7 @@ try:
     run_case("settings-live", [], interact=settings_live)
     if args.logs_url:
         run_case("send-logs", [], interact=send_logs, extra_env={"MELEE_LOGS_URL": args.logs_url})
-    run_case("quest-layout", [], interact=quest_layout, extra_env={"MELEE_LAUNCHER_PLATFORM": "quest"},
+    run_case("aura-layout", [], interact=aura_layout, extra_env={"MELEE_LAUNCHER_PLATFORM": "aura"},
              size=(1280, 800))
     if args.disc:
         def port_menu(win, proc, config):

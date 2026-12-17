@@ -38,24 +38,22 @@ typedef struct PcGraphicsSettings {
     int backend;         /* pc_settings_backend_name; at launch */
     /* Both. */
     bool custom_textures;
-    /* The Quest; as it runs but for SpaceWarp and foveation (at launch). */
+    /* The Aura; as it runs but for foveation (at launch). The Aura's build
+     * keeps the last three off (pin_aura, launcher.cpp): it has no row for
+     * them. */
     int xr_resolution;   /* 0 dynamic, else 80..130 (%) */
     bool xr_spacewarp;
     int xr_foveation;    /* 0..3 */
     bool xr_shadow;
-    int xr_lighting;     /* 0 vanilla, 1 Roomtone (needs the headset cameras) */
+    int xr_lighting;     /* 0 vanilla, 1 Roomtone */
 } PcGraphicsSettings;
 
 void pc_settings_graphics(PcGraphicsSettings* out);
 /* Applies what changed (what can change as it runs) and saves. */
 void pc_settings_set_graphics(const PcGraphicsSettings* s);
 void pc_settings_graphics_defaults(PcGraphicsSettings* out);
-/* The Quest's rows rather than a screen's (the launcher's platform). True on
- * the XREAL Aura too, which has them less what it can't do. */
-bool pc_settings_quest(void);
-/* The XREAL Aura (docs/aura-xr.md): no SpaceWarp, Stage shadow, Lighting or
- * Touch controllers (the launcher's platform: MELEE_LAUNCHER_PLATFORM=aura,
- * else pc_xr_device_aura on the Android XR build). */
+/* The XREAL Aura's rows rather than a screen's (the launcher's platform:
+ * the Android XR build, or MELEE_LAUNCHER_PLATFORM=aura; docs/aura-xr.md). */
 bool pc_settings_aura(void);
 /* The settings as the game started with them, for what applies at launch. */
 void pc_settings_graphics_at_launch(PcGraphicsSettings* out);
@@ -66,7 +64,7 @@ int pc_settings_backend_next(int backend);
 typedef struct PcGameplaySettings {
     bool unlock_all;     /* every character, stage and All-Star */
     bool frozen_stadium; /* Pokemon Stadium with no transformations */
-    bool free_camera;    /* the pause camera's rotation and zoom (not the Quest) */
+    bool free_camera;    /* the pause camera's rotation and zoom (not the Aura) */
     bool ucf, slippi_fixes, cstick_1p;
     bool place_hold;     /* XR: each fight's first frame held to place the stage */
 } PcGameplaySettings;
@@ -96,13 +94,6 @@ void pc_settings_ctf_defaults(PcCtfSettings* out);
  * has shown, and marking it shown (saved). */
 bool pc_settings_xn_notice_seen(void);
 void pc_settings_set_xn_notice_seen(void);
-
-/* The headset cameras, for Roomtone: allowed; ask (the system's dialog);
- * the answer, -1 while none (0 refused, 1 allowed, 2 won't ask again). Off
- * Android, allowed. */
-bool pc_settings_camera_granted(void);
-void pc_settings_camera_request(void);
-int pc_settings_camera_result(void);
 
 #ifdef __cplusplus
 }

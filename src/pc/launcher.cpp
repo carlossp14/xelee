@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "launcher.h"
-#include "rml_picklist.hpp"
 #include "textures.h"
 #include "widescreen.h"
 #include "launcher_data.hpp"
@@ -60,7 +59,7 @@ std::filesystem::path config_path;
 /* ---- Slippi sign-in (the launcher's only online concern) --------------
  * The launcher overlay authenticates; it never starts or configures a match.
  * Matchmaking lives in the game's Online menu (gm/gmonolinemode.c). The
- * account is our own store via slp_user, so this works on Quest, where the
+ * account is our own store via slp_user, so this works on the headset, where the
  * desktop Slippi Launcher cannot run. The login is blocking HTTPS, so it runs
  * on a worker; the overlay polls the future in its frame loop.
  *
@@ -328,7 +327,7 @@ void dialog_done(void* userdata, const char* const* files, int) {
  * where the player is already waiting; spend it there. */
 static uint32_t pending_pipelines() {
 #if defined(__ANDROID__) && defined(AURORA_ENABLE_OPENXR)
-    /* Quest: the game runs in its own process (MeleeXrActivity). This panel
+    /* The Aura: the game runs in its own process (MeleeXrActivity). This panel
      * precompiles every pipeline the game has drawn on this device into the
      * Dawn cache the two share (aurora_precompile_pending), on all its
      * threads while nothing else runs: after an update or a cleared cache
@@ -340,19 +339,17 @@ static uint32_t pending_pipelines() {
 }
 
 /* The platform, as a class on the launcher's <body>: launcher.rcss hides
- * what it has no use for (.no-quest, .no-mobile). The Quest panel only
+ * what it has no use for (.no-aura, .no-mobile). The XREAL Aura's panel only
  * launches the immersive game, which presents through OpenXR, so it keeps
  * none of the flat-screen settings (window, sync, backend, resolution,
  * aspect, HUD layout, post-processing, FPS counter, pause camera); its eyes
  * take their samples from AURORA_XR_MSAA rather than the anti-aliasing
  * preference. pc_launcher_configure pins those to their defaults. The
- * updater takes the Quest's own APK (Xelee-Quest-arm64.apk). Its
- * own rows (.quest-only) are the eyes' resolution, SpaceWarp and foveation, which
- * pc_launcher_configure hands the immersive game's XR session. The XREAL
- * Aura's build (pc_settings_aura) is laid out as the Quest's, plus an aura
- * class that hides what it can't do (.no-aura), and takes its own APK. */
+ * updater takes the Aura's own APK (Xelee-Aura-arm64.apk). Its own rows
+ * (.aura-only) are the eyes' resolution and foveation, which
+ * pc_launcher_configure hands the immersive game's XR session. */
 #if defined(__ANDROID__) && defined(AURORA_ENABLE_OPENXR)
-constexpr const char* platform_class = "quest";
+constexpr const char* platform_class = "aura";
 constexpr bool has_updater = true;
 #elif defined(__ANDROID__) || (defined(__APPLE__) && TARGET_OS_IPHONE)
 constexpr const char* platform_class = "mobile";
@@ -361,21 +358,20 @@ constexpr bool has_updater = true;
 constexpr const char* platform_class = "desktop";
 constexpr bool has_updater = true;
 #endif
-/* The XREAL Aura's build (pc_xr_device_aura). Its launcher hides SpaceWarp
- * (untested there), Stage shadow (dark, so unseen on its additive display)
- * and Lighting (Roomtone needs the Quest's passthrough cameras), so both of
- * its processes run with them off, whatever launcher.cfg holds, as the Quest
- * pins its hidden rows. AURORA_XR_APPSW and AURORA_XR_SURFACE_SHADOW still
- * turn the first two on. */
-static bool aura_device() {
+/* The XREAL Aura's own build (Android XR), not a desktop laying the
+ * launcher out as the Aura's. Its launcher has no SpaceWarp (untested
+ * there), Stage shadow (dark, so unseen on its additive display) or Lighting
+ * (Roomtone needs camera access the Aura doesn't give), so both of its
+ * processes run with them off, whatever launcher.cfg holds, as it pins its
+ * other hidden rows. AURORA_XR_APPSW and AURORA_XR_SURFACE_SHADOW still turn
+ * the first two on. */
 #if defined(__ANDROID__) && defined(AURORA_ENABLE_OPENXR)
-    return pc_xr_device_aura() != 0;
+constexpr bool aura_build = true;
 #else
-    return false;
+constexpr bool aura_build = false;
 #endif
-}
 static void pin_aura(launcher::Preferences& p) {
-    if (!aura_device())
+    if (!aura_build)
         return;
     p.xr_spacewarp = false;
     p.xr_shadow = false;
@@ -440,15 +436,6 @@ class Launcher final : public Rml::EventListener {
     Rml::Element* current_row = nullptr;
     // Where the pointer last moved, so only a real move steers the cursor.
     int pointer_x = -1, pointer_y = -1;
-    // A row's choices, open over the settings (a "pick" value: Lighting), and
-    // the row it's for. While open it takes every input.
-    pc::rml::PickList pick;
-    std::string pick_for;
-    // The camera question before the system's own (Lighting > Roomtone):
-    // 0 closed, 1 why the cameras, 2 Android won't ask again. While a request
-    // is with the system, camera_waiting.
-    int camera_dialog = 0;
-    bool camera_waiting = false;
 
     Rml::Element* element(const char* id) {
         if (std::strcmp(id, "fullscreen") == 0) {
@@ -499,8 +486,7 @@ class Launcher final : public Rml::EventListener {
     std::vector<std::string> page_focus() const {
         switch (tab) {
         case 0:
-            return {"display", "sync", "resolution", "xr-resolution", "spacewarp", "xr-foveation", "xr-shadow",
-                "xr-lighting", "aspect",
+            return {"display", "sync", "resolution", "xr-resolution", "xr-foveation", "aspect",
                 "hud-mode", "aa", "filter-mode", "fps", "custom-textures", "backend",
                 "performance", "defaults-graphics"};
         case 1:
@@ -577,7 +563,7 @@ class Launcher final : public Rml::EventListener {
             select_tab(i);  // the cursor on a category opens it, as Melee previews
     }
     /* A pointer moving onto a control moves the cursor there, so the mouse,
-     * the Quest's laser and the pad share one highlight. Only a move: when the
+     * the headset's pointer and the pad share one highlight. Only a move: when the
      * layout shifts under a resting pointer (a fullscreen toggle, a page
      * change) RmlUi hovers whatever is now beneath it, and taking that as
      * pointing pulled the focus away from the keys. Not while a text field
@@ -703,169 +689,11 @@ class Launcher final : public Rml::EventListener {
                 enter_rows();
         } else if (is_slider(id))
             step_slider(direction);
-        else if (focus->IsClassSet("value") && !focus->IsClassSet("action") && !focus->IsClassSet("pick")) {
+        else if (focus->IsClassSet("value") && !focus->IsClassSet("action")) {
             if (!cycle(id, direction))
                 action(id);  // two states: either arrow flips it
         } else if (settings && direction < 0)
             show_tab(tab);
-    }
-    static const char* lighting_name(int lighting) { return lighting == 1 ? "Roomtone (Beta)" : "Vanilla"; }
-    /* A "pick" value: its choices listed under it, the current one marked,
-     * so the player sees what they're changing to before taking it. */
-    void open_pick(const std::string& id) {
-        auto* button = element(id.c_str());
-        if (!button)
-            return;
-        std::vector<pc::rml::PickChoice> choices;
-        int current = 0;
-        if (id == "xr-lighting") {
-            choices = {{lighting_name(0), "default"}, {lighting_name(1), ""}};
-            current = prefs.xr_lighting;
-        } else
-            return;
-        pick_for = id;
-        pick.open(document, "", std::move(choices), current, button->GetAbsoluteLeft(),
-            button->GetAbsoluteTop() + button->GetOffsetHeight() + 4.0f, button->GetOffsetWidth(), "50% 0%",
-            "launcher", "skewX(-10deg)");
-    }
-    void close_pick() {
-        pick.close();
-        if (auto* e = element(pick_for.c_str()))
-            e->Focus();
-        pick_for.clear();
-    }
-    void picked(int choice) {
-        const std::string id = pick_for;
-        close_pick();
-        if (id == "xr-lighting")
-            choose_lighting(choice);
-    }
-    static bool camera_granted() {
-#if defined(__ANDROID__)
-        return pc_android_headset_camera_granted();
-#else
-        /* No permission to ask for off Android. MELEE_LAUNCHER_CAMERA=ask or
-         * blocked walks the dialogs on a desktop, as if it weren't granted
-         * and the system then granted it (ask) or wouldn't ask (blocked). */
-        return std::getenv("MELEE_LAUNCHER_CAMERA") == nullptr;
-#endif
-    }
-    /* Vanilla at once; Roomtone once the headset cameras may be used, after
-     * saying why (the camera dialog), before the system asks. */
-    void choose_lighting(int lighting) {
-        if (lighting == 0 || camera_granted()) {
-            prefs.xr_lighting = lighting;
-            save();
-            refresh_settings();
-            if (auto* e = element("xr-lighting"))
-                e->Focus();
-            return;
-        }
-        show_camera_dialog(1);
-    }
-    void show_camera_dialog(int mode) {
-        camera_dialog = mode;
-        if (mode == 1) {
-            text("camera-title", "Roomtone uses the headset's cameras");
-            text("camera-body",
-                "To light the fight like your room, Roomtone looks at the room through the passthrough cameras "
-                "to measure where the light comes from and its colour. The camera images are only used on the "
-                "headset to work out the light. They are never saved or sent anywhere.");
-            text("camera-allow", "Allow camera access");
-        } else {
-            text("camera-title", "Camera access is off for Xelee");
-            text("camera-body",
-                "The headset won't ask again. To use Roomtone, allow Xelee to use the headset cameras in its "
-                "settings, then pick Roomtone here again.");
-            text("camera-allow", "Open settings");
-        }
-        if (auto* e = element("camera-dialog"))
-            e->SetProperty("display", "flex");
-        if (auto* e = element("camera-allow"))
-            e->Focus();
-    }
-    void hide_camera_dialog() {
-        camera_dialog = 0;
-        if (auto* e = element("camera-dialog"))
-            e->SetProperty("display", "none");
-        if (auto* e = element("xr-lighting"))
-            e->Focus();
-    }
-    void camera_answer(bool allow) {
-        const int mode = camera_dialog;
-        hide_camera_dialog();
-        if (!allow) {
-            note("Lighting stays Vanilla.");
-            return;
-        }
-#if defined(__ANDROID__)
-        if (mode == 2) {
-            pc_android_open_app_settings();
-            note("Allow Xelee's camera access there, then pick Roomtone again.");
-            return;
-        }
-        camera_waiting = true;
-        pc_android_headset_camera_request();
-#else
-        const char* fake = std::getenv("MELEE_LAUNCHER_CAMERA");
-        if (mode == 2) {
-            note("Allow Xelee's camera access there, then pick Roomtone again.");
-        } else if (fake != nullptr && std::strcmp(fake, "blocked") == 0) {
-            show_camera_dialog(2);
-        } else {
-            prefs.xr_lighting = 1;
-            save();
-            refresh_settings();
-            note("Roomtone is on: fights are lit by your room's light.");
-        }
-#endif
-    }
-    /* Once a frame: the system's answer, once it has one. */
-    void poll_camera() {
-#if defined(__ANDROID__)
-        if (!camera_waiting)
-            return;
-        const int answer = pc_android_headset_camera_result();
-        if (answer < 0)
-            return;
-        camera_waiting = false;
-        if (answer == 1) {
-            prefs.xr_lighting = 1;
-            save();
-            refresh_settings();
-            note("Roomtone is on: fights are lit by your room's light.");
-        } else if (answer == 2) {
-            show_camera_dialog(2);
-        } else {
-            note("Roomtone needs the headset cameras. Lighting stays Vanilla.");
-        }
-#endif
-    }
-    /* While the choices or the camera dialog are up, they take the input:
-     * 0 up, 1 down, 2 left, 3 right, 4 confirm, 5 back. False when neither is. */
-    bool modal_input(int what) {
-        if (pick.is_open()) {
-            if (what <= 1)
-                pick.move(what == 0 ? -1 : 1);
-            else if (what == 4)
-                picked(pick.cursor());
-            else if (what == 5)
-                close_pick();
-            return true;
-        }
-        if (camera_dialog != 0) {
-            auto* focus = document->GetContext()->GetFocusElement();
-            const bool on_allow = focus && focus->GetId() == "camera-allow";
-            if (what <= 3) {
-                if (auto* e = element(on_allow ? "camera-cancel" : "camera-allow"))
-                    e->Focus();
-            } else if (what == 4)
-                camera_answer(on_allow);
-            else if (what == 5)
-                camera_answer(false);
-            return true;
-        }
-        return false;
     }
     /* The settings with more than two values, stepped either way. */
     bool cycle(const std::string& id, int direction) {
@@ -897,7 +725,7 @@ class Launcher final : public Rml::EventListener {
         return id == "volume" || id == "resolution" || id == "scale" || id == "music-volume" ||
                id == "sfx-volume" || id == "xr-resolution";
     }
-    /* The Quest's resolution slider: 80-130%, then Dynamic at its right end
+    /* The headset's resolution slider: 80-130%, then Dynamic at its right end
      * (the preference keeps Dynamic as 0). */
     static int xr_resolution_slider(int pref) { return pref == 0 ? 140 : pref; }
     static int xr_resolution_pref(float slider) {
@@ -927,11 +755,8 @@ class Launcher final : public Rml::EventListener {
         text("resolution-val", resolution_name(prefs.render_scale));
         slider("xr-resolution", float(xr_resolution_slider(prefs.xr_resolution)));
         text("xr-resolution-val", xr_resolution_name(prefs.xr_resolution));
-        text("spacewarp", prefs.xr_spacewarp ? "On" : "Off");
         text("xr-foveation", foveation_name(prefs.xr_foveation));
-        text("xr-shadow", prefs.xr_shadow ? "On" : "Off");
         text("xr-place", prefs.xr_place_hold ? "Place the stage" : "Start right away");
-        text("xr-lighting", lighting_name(prefs.xr_lighting));
         text("aspect", prefs.widescreen == 0 ? "Original (73:60)" :
                        prefs.widescreen == 1 ? "Widescreen 16:9" :
                                                "Auto (window aspect)");
@@ -1080,10 +905,7 @@ class Launcher final : public Rml::EventListener {
             prefs.custom_textures = d.custom_textures;
             prefs.backend = d.backend;
             prefs.xr_resolution = d.xr_resolution;
-            prefs.xr_spacewarp = d.xr_spacewarp;
             prefs.xr_foveation = d.xr_foveation;
-            prefs.xr_shadow = d.xr_shadow;
-            prefs.xr_lighting = d.xr_lighting;
             message = "Graphics settings are back to their defaults.";
             if (restart)
                 message += " Anti-aliasing and the backend apply after a restart.";
@@ -1163,14 +985,6 @@ class Launcher final : public Rml::EventListener {
         if (id == "quit") {
             result = 0;
             cancel = true;
-            return;
-        }
-        if (id == "xr-lighting") {
-            open_pick(id);
-            return;
-        }
-        if (id == "camera-allow" || id == "camera-cancel") {
-            camera_answer(id == "camera-allow");
             return;
         }
         if (launcher_tab_index(id) >= 0) {
@@ -1347,21 +1161,11 @@ class Launcher final : public Rml::EventListener {
             save();
             refresh_settings();
             element("xr-resolution")->Focus();
-        } else if (id == "spacewarp") {
-            prefs.xr_spacewarp = !prefs.xr_spacewarp;
-            save();
-            refresh_settings();
-            element("spacewarp")->Focus();
         } else if (id == "xr-foveation") {
             prefs.xr_foveation = (prefs.xr_foveation + 1) % 4;
             save();
             refresh_settings();
             element("xr-foveation")->Focus();
-        } else if (id == "xr-shadow") {
-            prefs.xr_shadow = !prefs.xr_shadow;
-            save();
-            refresh_settings();
-            element("xr-shadow")->Focus();
         } else if (id == "xr-place") {
             prefs.xr_place_hold = !prefs.xr_place_hold;
             save();
@@ -1454,17 +1258,14 @@ public:
         // Focus does not bubble; the capture pass still reaches the document.
         document->AddEventListener(Rml::EventId::Focus, this, true);
         document->AddEventListener(Rml::EventId::Mousemove, this);
-        /* MELEE_LAUNCHER_PLATFORM=desktop|mobile|quest|aura lays the launcher
-         * out as another platform does, to check a phone's or a headset
-         * panel's from a desktop. Only the layout follows it. The Aura is the
-         * Quest's layout plus the aura class. */
+        /* MELEE_LAUNCHER_PLATFORM=desktop|mobile|aura lays the launcher out
+         * as another platform does, to check a phone's or the Aura panel's
+         * from a desktop. Only the layout follows it. */
         const char* platform = std::getenv("MELEE_LAUNCHER_PLATFORM");
         const bool aura = pc_settings_aura();
         document->SetClass("desktop", false);  // launcher.rml's default
         const char* layout = platform && *platform ? platform : platform_class;
-        document->SetClass(aura ? "quest" : layout, true);
-        if (aura)
-            document->SetClass("aura", true);
+        document->SetClass(layout, true);
         document->Show();
         text("app-version", pc::get_app_version());
         text("check-status", "Current version: " + pc::get_app_version());
@@ -1503,37 +1304,6 @@ public:
         context->Update();
     }
     void ProcessEvent(Rml::Event& event) override {
-        // A row's choices take the pointer and the keys while they're open.
-        if (pick.is_open()) {
-            auto* target = event.GetTargetElement();
-            if (event.GetId() == Rml::EventId::Mousemove) {
-                pick.hover(target);
-                return;
-            }
-            if (event.GetId() == Rml::EventId::Click) {
-                const int choice = pick.clicked(target);
-                if (choice >= 0)
-                    picked(choice);
-                else if (!pick.contains(target))
-                    close_pick(); // a click beside them closes them
-                return;
-            }
-        }
-        if ((pick.is_open() || camera_dialog != 0) && event.GetId() == Rml::EventId::Keydown) {
-            const auto key = event.GetParameter<int>("key_identifier", 0);
-            const int what = key == Rml::Input::KI_UP       ? 0
-                             : key == Rml::Input::KI_DOWN   ? 1
-                             : key == Rml::Input::KI_LEFT   ? 2
-                             : key == Rml::Input::KI_RIGHT  ? 3
-                             : key == Rml::Input::KI_RETURN ? 4
-                             : key == Rml::Input::KI_ESCAPE ? 5
-                                                            : -1;
-            if (what >= 0) {
-                modal_input(what);
-                event.StopPropagation();
-            }
-            return;
-        }
         if (event.GetId() == Rml::EventId::Focus) {
             describe(event.GetTargetElement());
         } else if (event.GetId() == Rml::EventId::Mousemove) {
@@ -1617,13 +1387,6 @@ public:
     int run(const std::string& initial_error) {
         if (!prefs.disc.empty())
             inspect(prefs.disc);
-        /* Roomtone without the headset cameras (turned off in the system's
-         * settings since) would light nothing: back to Vanilla. */
-        if (prefs.xr_lighting == 1 && !camera_granted() && !std::getenv("MELEE_LAUNCHER_CAMERA")) {
-            prefs.xr_lighting = 0;
-            save();
-            status("Lighting is back to Vanilla: Roomtone needs the headset cameras, and their access is off.");
-        }
         if (!initial_error.empty())
             status(initial_error, true);
         while (result == -2) {
@@ -1633,8 +1396,6 @@ public:
                 break;
             }
             auto* events = aurora_update();
-            pick.update();
-            poll_camera();
             /* The sign-in runs on a worker; pick it up here and repaint. */
             if (slippi_auth.poll() && settings)
                 refresh_settings();
@@ -1645,26 +1406,7 @@ public:
                 }
                 if (e->type != AURORA_SDL_EVENT)
                     continue;
-                if (e->sdl.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && (pick.is_open() || camera_dialog != 0)) {
-                    const auto button = e->sdl.gbutton.button;
-                    modal_input(button == SDL_GAMEPAD_BUTTON_DPAD_UP      ? 0
-                                : button == SDL_GAMEPAD_BUTTON_DPAD_DOWN  ? 1
-                                : button == SDL_GAMEPAD_BUTTON_DPAD_LEFT  ? 2
-                                : button == SDL_GAMEPAD_BUTTON_DPAD_RIGHT ? 3
-                                : button == SDL_GAMEPAD_BUTTON_SOUTH || button == SDL_GAMEPAD_BUTTON_START ? 4
-                                : button == SDL_GAMEPAD_BUTTON_EAST       ? 5
-                                                                          : -1);
-                } else if (e->sdl.type == SDL_EVENT_GAMEPAD_AXIS_MOTION && (pick.is_open() || camera_dialog != 0)) {
-                    const auto value = e->sdl.gaxis.value;
-                    const auto now = SDL_GetTicks();
-                    if (std::abs(value) > 18000 && now - last_axis > 200) {
-                        if (e->sdl.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTY)
-                            modal_input(value > 0 ? 1 : 0);
-                        else if (e->sdl.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTX)
-                            modal_input(value > 0 ? 3 : 2);
-                        last_axis = now;
-                    }
-                } else if (e->sdl.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+                if (e->sdl.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
                     auto button = e->sdl.gbutton.button;
                     if (button == SDL_GAMEPAD_BUTTON_DPAD_DOWN)
                         focus_step(1);
@@ -1895,8 +1637,8 @@ extern "C" void pc_launcher_configure(AuroraConfig* config) {
     config_path = std::filesystem::path(config->userPath ? config->userPath : ".") / "launcher.cfg";
     prefs = launcher::load_preferences(config_path);
 #if defined(__ANDROID__) && defined(AURORA_ENABLE_OPENXR)
-    /* The Quest launcher hides these (platform_class, launcher.rml's
-     * no-quest rows), so a value saved before they were hidden could never be
+    /* The Aura launcher hides these (platform_class, launcher.rml's
+     * no-aura rows), so a value saved before they were hidden could never be
      * changed back: both the panel and the immersive game run with the
      * defaults. */
     const launcher::Preferences defaults;
@@ -2689,7 +2431,7 @@ extern "C" void pc_menu_init(SDL_Window* window) {
     pc_widescreen_set_mode(prefs.widescreen);
     VISetFrameBufferScale(prefs.render_scale);
     /* MELEE_RENDER_SCALE: this run's scale, the saved one left alone (tests,
-     * and a desktop look at the Quest's 1x). */
+     * and a desktop look at the headset's 1x). */
     if (const char* rs = std::getenv("MELEE_RENDER_SCALE"); rs != nullptr && rs[0] != '\0')
         VISetFrameBufferScale(static_cast<float>(std::atof(rs)));
     pc_audio_set_volume(prefs.mute ? 0 : prefs.volume);
@@ -2983,7 +2725,7 @@ extern "C" void pc_settings_set_graphics(const PcGraphicsSettings* s) {
     // a fight to compile them as it drew).
     if (s->xr_resolution != prefs.xr_resolution)
         aurora_xr_set_eye_scale(s->xr_resolution / 100.0f);
-    if (s->xr_shadow != prefs.xr_shadow && !aura_device())
+    if (s->xr_shadow != prefs.xr_shadow && !aura_build)
         aurora_xr_set_stage_shadow(s->xr_shadow);
 #endif
     prefs.xr_resolution = s->xr_resolution;
@@ -2996,19 +2738,12 @@ extern "C" void pc_settings_set_graphics(const PcGraphicsSettings* s) {
     if (!launcher::save_preferences(config_path, prefs, error))
         SDL_Log("settings: not saved: %s", error.c_str());
 }
-extern "C" bool pc_settings_quest(void) {
-    /* MELEE_LAUNCHER_PLATFORM=quest shows the Quest's rows on a desktop, as
-     * it lays the launcher out; the Aura has them too. */
+extern "C" bool pc_settings_aura(void) {
+    /* MELEE_LAUNCHER_PLATFORM=aura shows the Aura's rows on a desktop, as it
+     * lays the launcher out. */
     const char* platform = std::getenv("MELEE_LAUNCHER_PLATFORM");
     const char* layout = platform != nullptr && *platform ? platform : platform_class;
-    return std::strcmp(layout, "quest") == 0 || pc_settings_aura();
-}
-extern "C" bool pc_settings_aura(void) {
-    /* MELEE_LAUNCHER_PLATFORM=aura shows the Aura's rows on a desktop. */
-    const char* platform = std::getenv("MELEE_LAUNCHER_PLATFORM");
-    if (platform != nullptr && *platform)
-        return std::strcmp(platform, "aura") == 0;
-    return aura_device();
+    return std::strcmp(layout, "aura") == 0;
 }
 extern "C" const char* pc_settings_filter_name(int mode) {
     return filter_name(mode);
@@ -3018,25 +2753,6 @@ extern "C" const char* pc_settings_backend_name(int backend) {
 }
 extern "C" int pc_settings_backend_next(int backend) {
     return backend_next(backend);
-}
-extern "C" bool pc_settings_camera_granted(void) {
-#if defined(__ANDROID__)
-    return pc_android_headset_camera_granted();
-#else
-    return true;
-#endif
-}
-extern "C" void pc_settings_camera_request(void) {
-#if defined(__ANDROID__)
-    pc_android_headset_camera_request();
-#endif
-}
-extern "C" int pc_settings_camera_result(void) {
-#if defined(__ANDROID__)
-    return pc_android_headset_camera_result();
-#else
-    return 1;
-#endif
 }
 extern "C" bool pc_settings_spatial_built(void) {
 #ifdef MELEE_SPATIAL_AUDIO

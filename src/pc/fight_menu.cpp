@@ -19,7 +19,6 @@
 #include "pc.h"
 #include "rml_picklist.hpp"
 #include "rml_pointer.hpp"
-#include "settings.h"
 
 #include <RmlUi/Core.h>
 #include <SDL3/SDL.h>
@@ -160,25 +159,17 @@ struct Menu : Rml::EventListener {
         return true;
     }
 
-    // The XREAL Aura has no Touch controllers: what its runtime reports as
+    // The XREAL Aura has no motion controllers: what its runtime reports as
     // the headset's input (hands) isn't a pad to map, so it stays on Gamepad.
     static PADFightDevice active_device(PADFightDevice fallback) {
         switch (pc_pad_active_device()) {
         case PC_PAD_DEVICE_XR:
-            return pc_settings_aura() ? PAD_FIGHT_DEVICE_GAMEPAD : PAD_FIGHT_DEVICE_TOUCH;
+            return PAD_FIGHT_DEVICE_GAMEPAD;
         case PC_PAD_DEVICE_GAMEPAD:
             return PAD_FIGHT_DEVICE_GAMEPAD;
         default:
             return fallback;
         }
-    }
-
-    static bool xr_presenting() {
-#ifdef AURORA_ENABLE_OPENXR
-        return aurora_xr_active();
-#else
-        return false;
-#endif
     }
 
     // The picture's anchors and lit rectangles (tools/fight_controls/make_art.py).
@@ -545,8 +536,7 @@ struct Menu : Rml::EventListener {
     void show() {
         if (shown || !load())
             return;
-        const bool touch = xr_presenting() && !pc_settings_aura(); // the Aura plays with a gamepad
-        device = active_device(touch ? PAD_FIGHT_DEVICE_TOUCH : PAD_FIGHT_DEVICE_GAMEPAD);
+        device = active_device(PAD_FIGHT_DEVICE_GAMEPAD); // the Aura plays with a gamepad
         build();
         shown = true;
         presence = 0.f;

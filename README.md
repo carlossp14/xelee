@@ -1,28 +1,34 @@
-# Xelee
+# Xelee for XREAL Aura
 
-An independent expansion of Melee featuring XeleeNet (online rollback multiplayer with customizable 2-4 player lobbies!), builds for Windows/MacOS/Linux/Android, and full mixed reality support on Quest 3/Quest 3S, plus an experimental [XREAL Aura](#xreal-aura-android-xr) build.
+A fork of [Xelee](https://github.com/rhythmerc/xelee) for **XREAL Aura**
+glasses (Android XR). Xelee is an independent expansion of Melee featuring
+XeleeNet (online rollback multiplayer with customizable 2-4 player lobbies!)
+and mixed reality: fights on a 3D stage in your room, menus on a floating
+screen. This fork builds one thing, the Aura APK, and it hasn't been confirmed
+on the hardware yet. [docs/aura-xr.md](docs/aura-xr.md) has the details, the
+first-boot checklist and the open questions.
 
 You need your own disc image. **No game data ships here.** The decompiled game
 code is not licensed and is not relicensed by this project; only the port code
 is GPL-3.0-or-later. Details under [License](#license).
 
-[Discord](https://discord.gg/X4ZQjGTHj)
+[Discord](https://discord.gg/X4ZQjGTHj) (upstream Xelee's)
 
 ## Features
 
-- Every stage and mode has been tweaked for mixed reality (Quest 3/3S builds)
+- The game on a floating screen in your room, and fights on a 3D stage. The
+  glasses are see-through, so there's no passthrough to manage.
 - **Lobby-based online multiplayer** with XeleeNet
 - **Slippi cross-play** with Unranked and Direct
-- **Touch controller support**, with rumble
-- **External gamepad support**, with rumble 
-- **Hand tracking** for placing, turning and scaling the stage
+- **Bluetooth gamepad** play, with rumble
+- **Hand tracking** for pointing at menus and for placing, turning and scaling
+  the stage
 - **Stage placement**: place the stage once with **Place Stage** and every
   stage starts there; any stage can be adjusted before its fight.
-- **Laser pointer menus**: point and click through Melee's menus with the Touch controllers or hand tracking 
-- **Asynchronous SpaceWarp (ASW)** boosts the base framerate of 60FPS to an apparent 120FPS
-- **Dynamic resolution** to keep performance at a stable lock, ranging from 80% to 130% display resolution.
-- **Spatial audio** makes sound play properly from fighters, and extra stage effects (WIP) give spatial sound effects to stages where vanilla is missing them
-- **2xMSAA** anti-aliasing
+- **Dynamic resolution**, ranging from 80% to 130% of the display resolution
+- **Spatial audio** makes sound play properly from fighters, and extra stage
+  effects (WIP) give spatial sound effects to stages where vanilla is missing
+  them
 - **UCF 0.84** as Slippi plays it (dashback, shield drop, SDI, shield SDI, tumble,
   DBOOC fix, 1.0 cardinals), Slippi's no-wobbling, neutral spawn and
   freeze-glitch rules, on by default offline (two toggles on the Gameplay page)
@@ -31,114 +37,14 @@ is GPL-3.0-or-later. Details under [License](#license).
 
 ## Requirements
 
-- A **Meta Quest 3 or 3S**. <!-- TODO: say whether Quest 2 / Pro are supported or untested -->
+- An **XREAL Aura** with USB debugging on, to install the APK with `adb`.
+- A **Bluetooth gamepad** paired with the Aura. The Aura has no motion
+  controllers, so fights need a gamepad.
 - Your own **Super Smash Bros. Melee NTSC-U 1.02** disc image (`.iso`, `.gcm`,
   `.ciso` or `.rvz`). The launcher checks it against the Redump database.
-- **Developer mode** on the headset, to sideload the APK.
 - A **Slippi account** for online play (the same one Slippi Launcher uses).
 
 ## Installing
-
-1. Enable developer mode for your headset in the Meta Horizon app.
-2. Install the APK from the
-   [releases page](https://github.com/rhythmerc/xelee/releases) with
-   SideQuest, or over USB: `adb install Xelee-Quest-arm64.apk`
-3. Copy your disc image onto the headset (for example into `Download`, over
-   USB or with `adb push`).
-4. Open **Xelee** from your library (it's under *Unknown Sources*).
-
-## AI Disclosure
-
-Yes, Claude wrote every line of code. It also wrote sound effect generators, built the XR UI that I needed, ran sweeps for hiding stage pieces for MR play, did comparative analysis and fix work against Dolphin, ran extensive optimization rounds, and a million other things. I’m a software engineer by trade and I’ve made my peace with it. LLMs allowed me to develop this into a polished and optimized release that I’m incredibly proud of, and I hope the end result speaks for itself.
-
-## First launch
-
-The app opens as a flat panel in your home environment. Choose your disc with
-the system file picker, let it verify, and press **Play**: the game starts in
-your room on a floating screen. On the first launch (and after an update) the
-launcher builds the game's shaders, which takes a few minutes; let it finish
-for smooth first fights, or press **Play** to skip it.
-
-Stages start small, a little below eye level and an arm's length ahead. Before
-each fight the stage waits for you to place it (see below); you can turn that
-off with **Before each fight** in the launcher.
-
-## Placing the stage
-
-The stage waits before each fight, with tip cards showing the gestures:
-
-| | Hands | Controllers |
-|---|---|---|
-| Move | Point at the stage, pinch and drag | Point, hold grip and drag |
-| Turn | Pinch with both hands and twist | Both grips and twist |
-| Scale | Pinch with both hands, pull apart or together | Both grips, pull apart or together |
-
-**A** or **Start** begins the fight, **B** resets the stage, and **Y** hides
-the tips (they stay hidden until you restart the app). A paused fight lets you
-grab the stage again.
-
-**Place Stage** in Options (and in Online Mode) runs the same placement on a
-practice Battlefield and keeps the spot for every stage as a baseline. Online matches can't
-pause for placement, so Place Stage runs once on your first online match of
-each session.
-
-## Controls
-
-Touch controllers play as player one:
-
-| Touch | GameCube |
-|---|---|
-| Left stick | Control stick |
-| Right stick | C-stick |
-| A / B | A / B |
-| X / Y | X / Y |
-| Triggers | Analog L / R, digital past 90% |
-| Either grip | Z |
-| Left menu button | Start |
-
-Point at the screen and pull a trigger to click a menu item. An external
-gamepad plays alongside the Touch controllers.
-
-## Playing online
-
-Sign in with **Online Mode → Slippi → Login** (your Slippi email and
-password), then pick **Unranked** or **Direct**. Direct uses connect codes, as
-in Slippi. Matches are compatible with players on Slippi Dolphin: same rules,
-same rollback netcode, same results.
-
-Ranked, Teams and Party are not supported yet.
-
-## Settings
-
-The launcher's Quest settings include:
-
-- **Resolution** and **SpaceWarp (ASW)**
-- **Stage shadow**: the stage's shadow on the real surface under it
-- **Before each fight**: place the stage before every fight, or start right away
-- **Spatial audio** and **Expanded stage sounds**
-
-Melee's own Options cover rumble per player (on the Touch controllers and your
-gamepad) and **Place Stage**.
-
-## XREAL Aura (Android XR)
-
-An experimental build packages the same mixed-reality game for **XREAL Aura**
-glasses (Android XR). It hasn't been confirmed on the hardware yet.
-[docs/aura-xr.md](docs/aura-xr.md) has the details, the first-boot checklist
-and the open questions.
-
-**Supported:** the game on a floating screen in your room, Place Stage and
-Before each fight, pointer menus, online play and spatial audio. The glasses
-are see-through, so there's no passthrough to manage.
-
-**Requirements**
-
-- An XREAL Aura with USB debugging on, to install the APK with `adb`.
-- A **Bluetooth gamepad** paired with the Aura. The Aura has no motion
-  controllers, so fights need a gamepad.
-- Your own disc image, as above.
-
-**Installing**
 
 1. Get `Xelee-Aura-arm64.apk` from this fork's releases page, or from the
    `xelee-aura` artifact of a GitHub Actions run (download the zip and unzip
@@ -152,24 +58,81 @@ are see-through, so there's no passthrough to manage.
 4. Open **Xelee**, allow hand tracking when it asks, choose the disc and press
    **Play**.
 
-**Controls**
+## AI Disclosure
+
+Yes, Claude wrote every line of code. It also wrote sound effect generators, built the XR UI that I needed, ran sweeps for hiding stage pieces for MR play, did comparative analysis and fix work against Dolphin, ran extensive optimization rounds, and a million other things. I’m a software engineer by trade and I’ve made my peace with it. LLMs allowed me to develop this into a polished and optimized release that I’m incredibly proud of, and I hope the end result speaks for itself.
+
+## First launch
+
+The app opens as a panel in Home Space. Choose your disc with the system file
+picker, let it verify, and press **Play**: the game starts in Full Space, in
+your room on a floating screen. On the first launch (and after an update) the
+launcher builds the game's shaders, which takes a few minutes; let it finish
+for smooth first fights, or press **Play** to skip it.
+
+Before each fight the stage waits for you to place it (see below); you can
+turn that off with **Before each fight** in the launcher.
+
+## Placing the stage
+
+The stage waits before each fight:
+
+| | Hands |
+|---|---|
+| Move | Point at the stage, pinch and drag |
+| Turn | Pinch with both hands and twist |
+| Scale | Pinch with both hands, pull apart or together |
+
+**A** or **Start** begins the fight and **B** resets the stage. A paused
+fight lets you grab the stage again.
+
+**Place Stage** in Options (and in Online Mode) runs the same placement on a
+practice Battlefield and keeps the spot for every stage as a baseline. Online matches can't
+pause for placement, so Place Stage runs once on your first online match of
+each session.
+
+## Controls
 
 - **Hands:** point at a menu and pinch to click. Pinch to move, turn and scale
   the stage, as in [Placing the stage](#placing-the-stage).
-- **Gamepad:** plays player one. **A** or **Start** begins the fight after
-  placing, **B** resets the stage. Options > Controls opens on the gamepad.
+- **Gamepad:** plays player one. Options > Controls opens on the gamepad.
 
-**Known gaps:** SpaceWarp, Stage shadow and Roomtone lighting are off, and the
-launcher hides them. The stage doesn't detect the table under it yet. The
-updater only offers `Xelee-Aura-arm64.apk`, from the releases of the
-repository the build came from.
+## Playing online
+
+Sign in with **Online Mode → Slippi → Login** (your Slippi email and
+password), then pick **Unranked** or **Direct**. Direct uses connect codes, as
+in Slippi. Matches are compatible with players on Slippi Dolphin: same rules,
+same rollback netcode, same results.
+
+Ranked, Teams and Party are not supported yet.
+
+## Settings
+
+The launcher's settings include:
+
+- **Resolution** and **Foveated rendering (FFR)**
+- **Before each fight**: place the stage before every fight, or start right away
+- **Spatial audio** and **Expanded stage sounds**
+
+Melee's own Options cover rumble per player and **Place Stage**.
+
+**Known gaps:** SpaceWarp, the stage's shadow on the table and Roomtone
+lighting are off, and the launcher has no rows for them. The stage doesn't
+detect the table under it yet. The updater only offers
+`Xelee-Aura-arm64.apk`, from the releases of the repository the build came
+from.
 
 ## Building from source
 
-The Quest build cross-compiles the game with GCC from the Android NDK r26 and
-Dawn with NDK r29; [docs/quest-xr.md](docs/quest-xr.md) covers the build, the
-renderer and the tuning knobs, and [docs/building.md](docs/building.md) the
-desktop builds. Aurora is a submodule, so clone with `--recursive`.
+```sh
+MELEE_XR=aura tools/build_android.sh     # dist/Xelee-Aura-arm64.apk
+```
+
+The build cross-compiles the game with GCC from the Android NDK r26 and Dawn
+with NDK r29; [docs/aura-xr.md](docs/aura-xr.md) covers the Aura build and
+[docs/building.md](docs/building.md) the desktop builds. CI (the `aura` job in
+`.github/workflows/build.yml`) builds it on GitHub Actions. Aurora is a
+submodule, so clone with `--recursive`.
 
 ## Credits
 

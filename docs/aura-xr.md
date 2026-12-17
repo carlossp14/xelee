@@ -1,13 +1,18 @@
 # XREAL Aura (Android XR) build
 
-The Aura build is the Quest mixed-reality build (docs/quest-xr.md) packaged
-for Google's Android XR runtime. It uses the same native library, the same
-renderer and the same game. The differences are:
+This fork builds one thing: Xelee's mixed-reality game for the XREAL Aura,
+on Google's Android XR runtime. It is upstream Xelee's XR build (its native
+library, renderer and game) with:
 
-- **Packaging:** a different Android manifest overlay.
+- **Packaging:** an Android XR manifest overlay (`platforms/android/app/src/aura`).
 - **Runtime capabilities:** the XR layer adapts to what the runtime offers, not
   to the device's name.
-- **Launcher and game UI:** they hide or reword the Quest-only features.
+- **Launcher and game UI:** no rows for what the Aura can't do (SpaceWarp,
+  the stage's surface shadow, Roomtone lighting), gamepad-first controls.
+
+Upstream's Meta Quest build (its manifest overlay, Horizon OS launch intents,
+passthrough-camera capture, Quest-only tools and CI job) is not part of this
+fork; the git history has it.
 
 The research and audits behind this port (the platform, aurora's XR layer,
 and the Android app, build script and CI) are working notes kept outside
@@ -30,29 +35,34 @@ running Android XR.
 MELEE_XR=aura tools/build_android.sh     # dist/Xelee-Aura-arm64.apk
 ```
 
-`MELEE_XR=aura` compiles exactly what `MELEE_XR=1` (Quest) does, in the same
-build directory. Only Gradle differs:
+`MELEE_XR=1` means the same. The native library is built with OpenXR
+(`-DAURORA_ENABLE_OPENXR=ON`, Dawn from the melee-xr fork) in
+`build/android-arm64-xr`; Gradle gets `-Pmelee.xr=true`, which merges
+`app/src/aura/AndroidManifest.xml` over the main manifest. `MELEE_XR=0` (the
+default) is still the flat phone build, which CI doesn't build.
 
-- `-Pmelee.xr=true -Pmelee.xr.device=aura` selects
-  `app/src/aura/AndroidManifest.xml` instead of `app/src/xr/AndroidManifest.xml`.
 - Without a release keystore, the APK is signed with a throwaway key instead
-  of failing. Each such build then installs only after an `adb uninstall`.
+  of failing (`MELEE_SIGN_FALLBACK=throwaway`, CI outside tags). Each such
+  build then installs only after an `adb uninstall`.
+- The APK ships `platforms/android/xr-pipeline-cache.db` as its pipeline seed.
+  It was recorded on upstream's Quest 3, not on an Aura; replace it with an
+  Aura's `pipeline_cache.db` once one exists.
 
-CI's `aura` job builds it on GitHub Actions.
+CI (`.github/workflows/build.yml`) has one build job, `aura`; a `v*` tag also
+runs `release`, which publishes `Xelee-Aura-arm64.apk` as a GitHub release.
 
 ## Contract between the parts
 
-### Device flag
-- **Manifest:** the Aura overlay declares
-  `<meta-data android:name="dev.melee.xr_device" android:value="aura"/>` in
-  `<application>`.
-- **Java:** `MeleeActivity` and `MeleeXrActivity` read it and call
-  `Os.setenv("MELEE_XR_DEVICE", "aura", true)` before SDL loads the native
-  library, alongside the existing `AURORA_XR` setenv. On Quest the variable is
-  unset.
-- **Game:** `src/pc` exposes `int pc_xr_device_aura(void)`, which is true when
-  `MELEE_XR_DEVICE` is `aura`. It's used only for UI and packaging choices:
-  launcher pages, updater asset, default fight-controls page, log name.
+### Which build this is
+- **Native:** an Android build with `AURORA_ENABLE_OPENXR` is the Aura's;
+  nothing is decided at run time. The launcher's layout class is `aura`
+  (`platform_class`, `src/pc/launcher.cpp`), and `pc_settings_aura()` is true
+  for it (or with `MELEE_LAUNCHER_PLATFORM=aura` on a desktop, to check the
+  layout). Only UI and packaging follow it: launcher and Options rows, the
+  updater's asset, the logs' platform (`aura`), the default arena position,
+  and going back to the panel when OpenXR fails.
+- **Java:** `MeleeXrActivity` sets `AURORA_XR=1` and `MELEE_XR_ACTIVITY=1`
+  before SDL loads the native library; `MeleeActivity` is the panel.
 
 ### XR layer
 aurora (`extern/aurora/lib/xr`) never asks which device it's on. It decides
@@ -60,10 +70,8 @@ from what the runtime reports:
 
 - **Blend mode.** At startup it reads the modes from
   `xrEnumerateEnvironmentBlendModes` and picks one:
-  - `XR_FB_passthrough` active (Quest mixed reality): `OPAQUE` with the
-    passthrough layer, as before.
-  - Mixed reality without FB passthrough: `ALPHA_BLEND`, else `ADDITIVE`, else
-    `OPAQUE`.
+  - Mixed reality: `ALPHA_BLEND`, else `ADDITIVE`, else `OPAQUE`.
+    (`XR_FB_passthrough` is Meta's and not on Android XR's list.)
   - Full VR: `OPAQUE`, else the first mode offered.
   - `AURORA_XR_BLEND=opaque|alpha|additive` overrides the choice, if the
     runtime offers that mode.
@@ -92,10 +100,9 @@ from what the runtime reports:
   `android.window.PROPERTY_XR_ACTIVITY_START_MODE` =
   `XR_ACTIVITY_START_MODE_FULL_SPACE_UNMANAGED`, plus the
   `org.khronos.openxr.intent.category.IMMERSIVE_HMD` category. It runs in
-  the `:xr` process, as on Quest.
-- **Back to the panel:** Quest uses Horizon's
-  `extra_launch_in_home_pending_intent` to reopen the panel. On Aura it
-  starts the activity directly.
+  the `:xr` process.
+- **Back to the panel:** `MeleeActivity.launchPanel` starts the launcher
+  activity directly; Options' Restart now starts `RestartActivity` directly.
 - **Start mode per activity is valid:** Google's reference lists
   `PROPERTY_XR_ACTIVITY_START_MODE` as an application- or activity-level
   property (developer.android.com/reference/androidx/xr/runtime/manifest/ManifestProperty).
@@ -117,20 +124,21 @@ from what the runtime reports:
 - **Other entries:**
   - `<uses-native-library android:name="libopenxr.google.so" android:required="false"/>`
   - `<uses-feature android:name="android.software.xr.api.openxr" android:version="0x00010000" android:required="true"/>`
-- **Left out:** nothing from `com.oculus.*`, `horizonos.*` or `metavr`, and
-  no `android.hardware.vr.headtracking`.
+- **Left out:** `android.hardware.vr.headtracking`, which Android XR lists
+  as unsupported.
 - **Later:** scene understanding (`SCENE_UNDERSTANDING_COARSE`) arrives with
   the raycast port.
 
-## Not ported (yet)
+## Not in this build (yet)
 
-| Quest feature | On Aura |
+| Upstream XR feature | On Aura |
 |---|---|
-| Passthrough, room grade, colour LUT, Guardian hiding | Nothing to do: see-through glasses show the room |
-| Roomtone camera capture (`RoomCapture`) | Off: no documented camera access. The launcher hides Lighting |
-| SpaceWarp | Listed by Android XR, unverified on Aura. The launcher hides it until tested |
-| Surface raycast (shadow height, room light) | Off. Planned with `XR_ANDROID_raycast` / `XR_ANDROID_trackables` |
-| Anchors (stage spot across launches) | Off by default on Quest too. Android uses `XR_EXT_spatial_anchor` |
+| Passthrough, room grade, colour LUT, boundary hiding | Nothing to do: see-through glasses show the room |
+| Roomtone lighting from the headset cameras | Off: no documented camera access. The camera capture (Java) is removed; the launcher has no Lighting row and pins it to Vanilla |
+| SpaceWarp | Listed by Android XR, unverified on Aura. No launcher row; pinned off until tested (`AURORA_XR_APPSW` still turns it on) |
+| Surface raycast (shadow height, room light) | Off; no Stage shadow row. Planned with `XR_ANDROID_raycast` / `XR_ANDROID_trackables` |
+| Anchors (stage spot across launches) | Off by default upstream too. Android uses `XR_EXT_spatial_anchor` |
+| Touch controller Fight Controls page | Unused: Options > Controls opens on the gamepad and never switches to it |
 
 ## First-boot checklist (on the device)
 

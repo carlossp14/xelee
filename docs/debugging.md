@@ -13,7 +13,7 @@ it). Without it:
 | Windows | `melee-pc.log` in the working directory (beside `xelee.exe`); the session before it is kept as `melee-pc.1.log`. |
 | Linux | `~/.local/share/melee-pc/logs/melee-<date>-<time>-<pid>.log` |
 | macOS | `~/Library/Application Support/melee-pc/logs/melee-<date>-<time>-<pid>.log` |
-| Android / Quest | `/sdcard/Android/data/dev.melee.game/files/logs/melee-<date>-<time>-<pid>.log`; the Quest's launcher panel and game are separate processes and write one each. |
+| Android / XREAL Aura | `/sdcard/Android/data/dev.melee.game/files/logs/melee-<date>-<time>-<pid>.log`; the Aura's launcher panel and game are separate processes and write one each. |
 
 The timestamped folders keep the newest 10 files. On Android every line also
 goes to logcat (tag `Melee` for `pc_log_line`, `Aurora` for aurora's), and a
@@ -89,7 +89,7 @@ only; none of them fixes anything. User-facing knobs (`MELEE_BACKEND`,
 | `MELEE_FPS=1` | Print frame rate once a second. |
 | `MELEE_HEAP_CHECK=1` | Canaries on every heap allocation, checked each frame; aborts at the first stomp. |
 | `MELEE_SEED=<n>` | Deterministic RNG for the attract demo. |
-| `MELEE_LAUNCHER_PLATFORM=desktop\|mobile\|quest` | Lay the launcher out as that platform does (what it hides), to check the phone or Quest panel layout from a desktop. |
+| `MELEE_LAUNCHER_PLATFORM=desktop\|mobile\|aura` | Lay the launcher out as that platform does (what it hides), to check the phone or Aura panel layout from a desktop. |
 | `MELEE_SLIPPI_AUTH_HOST=<url>`, `MELEE_SLIPPI_TYPED=<a;b;...>` | Point the Slippi account calls (sign-in, sign-up, email, rules, connect code) at `tools/slippi_fake_auth.py` instead of Firebase, with `MELEE_SLIPPI_FIREBASE_KEY=fake` and `MELEE_SLIPPI_GRAPHQL_ENDPOINT=<url>/graphql`; and answer the Login and Register keyboards from a list (`<back>` is Back). `MELEE_BOOT_SCENE=login` or `register` opens those pages. |
 | `MELEE_AUDIO_DUMP=<file>` | Also write the mix as raw f32 stereo 32 kHz. |
 | `MELEE_SFX_STATS=1` | Sound-effect request/accept/reject counts. |
@@ -116,7 +116,7 @@ only; none of them fixes anything. User-facing knobs (`MELEE_BACKEND`,
 | `AURORA_SKIP_UNTEX_VTX=n`, `AURORA_ONLY_UNTEX_VTX=n` | Drop, or keep only, untextured draws with exactly n vertices. |
 | `AURORA_LOG_TEV=1`, `AURORA_LOG_UNTEX_REGS=1`, `AURORA_LOG_QUADPOS=1` | Report what an untextured draw's TEV stages / registers / quad positions asked for. |
 | `AURORA_LEGACY_TEX_LOD=1` | Restore the unconditional LOD-bias sample (positive control for the black-floor sweep). |
-| `MELEE_XR_CONTROL=<file>` | Switch mixed reality / full VR from the file's `mr` or `vr`, read once a second (unattended runs, `tools/quest_perf.py`). |
+| `MELEE_XR_CONTROL=<file>` | Switch mixed reality / full VR from the file's `mr` or `vr`, read once a second (unattended runs). |
 | `AURORA_XR_MSAA=<1\|2\|4>` | Multisample the 3D eyes (default 4 on Android; needs the Dawn fork's multiview resolve). |
 | `AURORA_XR_DYNRES=0\|1` | Dynamic resolution for the 3D eyes (default on Android); `_MIN`, `_MAX`, `_TARGET_MS`, `_LOAD_MS`, `_RANDOM=1` tune or test it. |
 | `AURORA_XR_FIXED_LATENCY=0\|<n>` | Turn off fixed-latency presentation (on with dynamic resolution), or force it on at n display frames. |

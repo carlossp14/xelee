@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A desktop player to test the Quest (or anyone) against in XeleeNet: it
+"""A desktop player to test the Aura (or anyone) against in XeleeNet: it
 hosts a lobby and plays on by itself, game after game.
 
     tools/xn_bot.py [--url http://127.0.0.1:8790] [--name DESKBOT] [--idle] [--lan]
@@ -14,13 +14,13 @@ hosts a lobby and plays on by itself, game after game.
 4. In the match: moves and attacks (net_test.py's workout), unless --idle.
 5. On the results: START, back to the CSS, and round again from 2.
 
-It runs the build tag the Quest's melee-env.txt names (xn-trial, as
-tools/xn_trial.py's menu/quest-menu set), so the two see each other's
+It runs the build tag the Aura's melee-env.txt names (xn-trial, as
+tools/xn_trial.py's menu/aura-menu set), so the two see each other's
 lobbies on the same service: `tools/xn_trial.py serve` (or one already on
 8790, behind the Funnel). The game's log goes to build/xn-bot/bot.log; the
 bot prints what it does. Ctrl-C stops it.
 
---lan hosts on LAN instead (Online Mode > LAN, no service): the Quest finds
+--lan hosts on LAN instead (Online Mode > LAN, no service): the Aura finds
 the lobby on the local network, or joins by the address the bot prints.
 """
 import argparse
@@ -42,7 +42,7 @@ import net_test as nt  # noqa: E402
 import net_test_xn_menu as xm  # noqa: E402
 
 DEFAULT_DISC = os.path.expanduser("~/Downloads/Super Smash Bros. Melee (USA) (En,Ja) (Rev 2).iso")
-REV = "xn-trial"  # tools/xn_trial.py's tag: the Quest's melee-env.txt runs it
+REV = "xn-trial"  # tools/xn_trial.py's tag: the Aura's melee-env.txt runs it
 # The Competitive list (xeleenet_menu.cpp kCompetitive): Random Stage Switch ids.
 COMPETITIVE = sum(1 << b for b in (24, 25, 26, 4, 5, 7))
 STAGES = [(xm.BF, "Right"), (xm.FD, "Right"), (xm.DL, "Right")]  # the bottom row, left to right

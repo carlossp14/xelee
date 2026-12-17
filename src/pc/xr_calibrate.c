@@ -253,12 +253,6 @@ bool pc_xr_calibrate_needed(void) {
     if ((v != NULL && *v == '0') || s_calibrated || !aurora_xr_active() || !roomtone_on()) {
         return false;
     }
-    if (!pc_settings_camera_granted()) {
-        /* Taken away in the headset's settings as the game ran: Lighting
-         * goes back to Vanilla at the next launch. */
-        pc_log_line("xr: room light calibration skipped: the headset cameras aren't allowed");
-        return false;
-    }
     return true;
 }
 

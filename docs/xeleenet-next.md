@@ -47,7 +47,7 @@ Port 8790, not 8787: the tailnet share listens on 8787.
 **To rerun it:**
 1. On A: `tools/xn_trial.py serve` (leave it running), then
    `tools/xn_trial.py host --seats 3 --wait 240`. Note the code.
-2. Quest: `tools/xn_trial.py quest CODE --url http://192.168.0.57:8790 --wait 240`,
+2. Quest (in this fork the headset command is `aura`): `tools/xn_trial.py aura CODE --url http://192.168.0.57:8790 --wait 240`,
    then close and relaunch Xelee and press Play. The Quest needs the
    cleartext APK: `MELEE_VERSION=0.2.1-beta MELEE_GRADLE_ARGS=-Pmelee.cleartext=true sh build/quest-rebuild.sh`
    in the melee-xr distrobox, then `adb install -r dist/Xelee-Quest-arm64.apk`.
@@ -56,7 +56,7 @@ Port 8790, not 8787: the tailnet share listens on 8787.
    (`tools/xn_trial.py bundle` rebuilds it), unzip it, and run
    `./xn_trial.py join CODE --url http://100.120.25.9:8790 --disc …rvz --wait 240`.
 4. When all three show the title, press Start on A.
-5. Afterwards: `tools/xn_trial.py quest-clean`, or every Quest launch tries
+5. Afterwards: `tools/xn_trial.py aura-clean`, or every Quest launch tries
    to join.
 
 **What to read afterwards:**
