@@ -5,6 +5,9 @@ passthrough. It is the regular Android build with OpenXR presentation added in
 aurora (`extern/aurora/lib/xr`). The game renders exactly as it does for a
 window, and only the present step changes.
 
+The XREAL Aura (Android XR) build is this build with another manifest overlay:
+see [aura-xr.md](aura-xr.md).
+
 ## Hybrid app: launcher panel, immersive game
 
 It's a hybrid app, following Meta's

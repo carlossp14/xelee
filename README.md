@@ -1,6 +1,6 @@
 # Xelee
 
-An independent expansion of Melee featuring XeleeNet (online rollback multiplayer with customizable 2-4 player lobbies!), builds for Windows/MacOS/Linux/Android, and full mixed reality support on Quest 3/Quest 3S.
+An independent expansion of Melee featuring XeleeNet (online rollback multiplayer with customizable 2-4 player lobbies!), builds for Windows/MacOS/Linux/Android, and full mixed reality support on Quest 3/Quest 3S, plus an experimental [XREAL Aura](#xreal-aura-android-xr) build.
 
 You need your own disc image. **No game data ships here.** The decompiled game
 code is not licensed and is not relicensed by this project; only the port code
@@ -119,6 +119,50 @@ The launcher's Quest settings include:
 
 Melee's own Options cover rumble per player (on the Touch controllers and your
 gamepad) and **Place Stage**.
+
+## XREAL Aura (Android XR)
+
+An experimental build packages the same mixed-reality game for **XREAL Aura**
+glasses (Android XR). It hasn't been confirmed on the hardware yet.
+[docs/aura-xr.md](docs/aura-xr.md) has the details, the first-boot checklist
+and the open questions.
+
+**Supported:** the game on a floating screen in your room, Place Stage and
+Before each fight, pointer menus, online play and spatial audio. The glasses
+are see-through, so there's no passthrough to manage.
+
+**Requirements**
+
+- An XREAL Aura with USB debugging on, to install the APK with `adb`.
+- A **Bluetooth gamepad** paired with the Aura. The Aura has no motion
+  controllers, so fights need a gamepad.
+- Your own disc image, as above.
+
+**Installing**
+
+1. Get `Xelee-Aura-arm64.apk` from this fork's releases page, or from the
+   `xelee-aura` artifact of a GitHub Actions run (download the zip and unzip
+   it).
+2. Install it: `adb install Xelee-Aura-arm64.apk`. If a copy signed with
+   another key is already installed (each Actions build without the signing
+   secrets has its own), run `adb uninstall dev.melee.game` first. That also
+   deletes the app's settings.
+3. Copy your disc image to `Download`, for example
+   `adb push melee.iso /sdcard/Download/`.
+4. Open **Xelee**, allow hand tracking when it asks, choose the disc and press
+   **Play**.
+
+**Controls**
+
+- **Hands:** point at a menu and pinch to click. Pinch to move, turn and scale
+  the stage, as in [Placing the stage](#placing-the-stage).
+- **Gamepad:** plays player one. **A** or **Start** begins the fight after
+  placing, **B** resets the stage. Options > Controls opens on the gamepad.
+
+**Known gaps:** SpaceWarp, Stage shadow and Roomtone lighting are off, and the
+launcher hides them. The stage doesn't detect the table under it yet. The
+updater only offers `Xelee-Aura-arm64.apk`, from the releases of the
+repository the build came from.
 
 ## Building from source
 
