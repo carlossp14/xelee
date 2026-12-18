@@ -172,6 +172,12 @@ echo "=== Preparing release signing key ==="
 KEYSTORE="${ANDROID_DIR}/melee-release.keystore"
 if [[ -n "${MELEE_KEYSTORE_BASE64:-}" ]]; then
     # CI path: the keystore lives in repository secrets, never in the tree.
+    # Decoded to a private temp file outside the workspace (so no artifact
+    # or cache can pick it up) and removed when this script exits, even on
+    # a failure.
+    KEYSTORE="$(mktemp "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/melee-release.XXXXXX")"
+    MELEE_KEYSTORE_TMP="${KEYSTORE}"
+    trap 'rm -f "${MELEE_KEYSTORE_TMP}"' EXIT
     base64 -d <<< "${MELEE_KEYSTORE_BASE64}" > "${KEYSTORE}"
 elif [[ -f "${ANDROID_DIR}/release-signing.env" ]]; then
     # Local path: passwords sit next to the (gitignored) keystore.
