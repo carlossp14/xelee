@@ -461,10 +461,24 @@ static void pc_shutdown_once(void) {
  * runtime, loaded when the session starts) is torn down before it: on the
  * Aura the XR thread, still locating views, then locked the runtime's
  * destroyed stats mutex and aborted the app as it closed. Shut down first,
- * then exit (the atexit call is then a no-op). */
+ * then exit (the atexit call is then a no-op).
+ *
+ * On Android, not exit() at all: after the shutdown its static destructors
+ * still ran on what was already torn down (a Dawn object's destructor locked
+ * a freed mutex: SIGSEGV), with the runtime's and the audio's threads still
+ * running into theirs. Everything that has to happen at exit has happened by
+ * then: the shutdown, the Slippi recording's finish, and there is no restart
+ * to exec (MeleeActivity restarts the game itself). Flush the logs and leave
+ * without them. */
 void pc_exit(int code) {
     pc_shutdown_once();
+#if defined(__ANDROID__)
+    pc_log_line("exit: shut down; leaving without static destructors (%d)", code);
+    fflush(NULL);
+    _exit(code);
+#else
     exit(code);
+#endif
 }
 
 /* SIGINT/SIGTERM only ask the loops to leave; they run the real exit path

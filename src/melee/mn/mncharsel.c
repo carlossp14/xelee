@@ -2808,6 +2808,13 @@ static inline void cycleTeam(struct CSSCursorData* cursor, CSSDoor* dp, s32 di)
     }
 }
 
+#ifdef TARGET_PC
+/* Port 1's hand took up a coin on a click of the pointer and the click is
+ * still held (mnCharSel_CursorThink); where the coin was when it did. */
+static bool css_pointer_drag;
+static float css_pointer_drag_x, css_pointer_drag_y;
+#endif
+
 void mnCharSel_CursorThink(HSD_GObj* gobj)
 {
     HSD_JObj* sp98;
@@ -2959,10 +2966,19 @@ void mnCharSel_CursorThink(HSD_GObj* gobj)
         cursor->x10 = (f32) ((0.0002f * dy) + cursor->x10);
 #ifdef TARGET_PC
         /* Pointing at the menus (pc/xr_pointer.h): the cursor port 1 steers
-         * goes where the pointer is, and a click is A wherever it lands. */
+         * goes where the pointer is, and a click is A wherever it lands.
+         * What a click on the portraits acts on is a coin, not the hand's
+         * tip, so the coin goes under the pointer. A held coin hangs at
+         * (2.7, -2.0) from the hand (fn_80262648) and is put down on the
+         * portrait under it, so the hand keeps that far from the pointer.
+         * An empty hand takes up the coin nearest (3.8, -2.6) from it within
+         * 3 (below), so a click with the pointer on a coin first moves the
+         * hand there. A coin taken up so and carried more than that far
+         * with the click held is put down where the click lets go: A there. */
         {
             float px, py, w[3];
             bool leads;
+            bool drag = false;
             const int steering = mnCharSel_804D6CF5 == 1
                                      ? (u8) mnCharSel_804D6CF0
                                      : cursor->x4;
@@ -2973,10 +2989,59 @@ void mnCharSel_CursorThink(HSD_GObj* gobj)
                                             py, HSD_JObjGetTranslationZ(jobj),
                                             w))
                 {
-                    cursor->xC = w[0];
-                    cursor->x10 = w[1];
+                    if (cursor->x5 == 1 && cursor->x6 <= 3) {
+                        cursor->xC = w[0] - 2.7f;
+                        cursor->x10 = w[1] + 2.0f;
+                        if (css_pointer_drag) {
+                            const f32 mx = w[0] - css_pointer_drag_x;
+                            const f32 my = w[1] - css_pointer_drag_y;
+                            if (buttons & HSD_PAD_A) {
+                                drag = true;
+                            } else if (mx * mx + my * my > 9.0f) {
+                                trigger |= HSD_PAD_A;
+                            }
+                        }
+                    } else {
+                        cursor->xC = w[0];
+                        cursor->x10 = w[1];
+                        if ((trigger & HSD_PAD_A) &&
+                            mnCharSel_803F0E8C[cursor->x4].data->state == 0)
+                        {
+                            /* The coins the hand may take up (door_clicks) */
+                            f32 best = 9.0f;
+                            int ci, coin = -1;
+                            for (ci = 0; ci < n_doors; ci++) {
+                                const CSSDoor* dp = &mnCharSel_803F0DFC.doors[ci];
+                                const struct CSSCharModel* mc =
+                                    mnCharSel_804A0BD0[ci];
+                                const f32 cx = w[0] - mc->x8;
+                                const f32 cy = w[1] - mc->xC;
+                                if (dp->p_kind != 3 && dp->sel_icon < 0x19U &&
+                                    (dp->p_kind != 0 || cursor->x4 == ci) &&
+                                    mc->x5 == 0 && cx * cx + cy * cy < best)
+                                {
+                                    best = cx * cx + cy * cy;
+                                    coin = ci;
+                                }
+                            }
+                            if (coin >= 0) {
+                                const struct CSSCharModel* mc =
+                                    mnCharSel_804A0BD0[coin];
+                                /* Below the top bar (y > 22), whose back
+                                 * and rules buttons take the A first. */
+                                cursor->xC = mc->x8 - 3.8f;
+                                cursor->x10 = mc->xC + 2.6f < 21.5f
+                                                  ? mc->xC + 2.6f
+                                                  : 21.5f;
+                                css_pointer_drag_x = mc->x8;
+                                css_pointer_drag_y = mc->xC;
+                                drag = true;
+                            }
+                        }
+                    }
                 }
             }
+            css_pointer_drag = drag;
         }
 #endif
 
@@ -5152,6 +5217,9 @@ s32 mnCharSel_802640A0(void)
         HSD_JObjReqAnimAll(mnCharSel_804D6CCC, 0.0f);
     }
 
+#ifdef TARGET_PC
+    css_pointer_drag = false;
+#endif
     for (i = mnCharSel_804D6CF5 - 1; i >= 0; i--) {
         HSD_GObj* cursor_gobj;
         struct CSSCursorData* cursor;

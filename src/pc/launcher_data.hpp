@@ -37,7 +37,11 @@ struct Preferences {
     bool mute = false, fps = false, reverb = true;
     bool check_updates = true;
     bool custom_textures = true;
+#if defined(__ANDROID__) && defined(AURORA_ENABLE_OPENXR)
+    bool unlock_all = true; // the XREAL Aura build: every character and stage from the start
+#else
     bool unlock_all = false;
+#endif
     int hud_mode = 0;
     bool frozen_stadium = false;
     bool free_camera = false;
@@ -61,6 +65,9 @@ struct Preferences {
     // (pin_aura, launcher.cpp).
     bool xr_shadow = true;
     bool xr_place_hold = true; // XR: the stage is placed before each fight (off: fights start right away)
+    // The Aura build turned Unlock everything on once for a settings file
+    // written before it defaulted on (load_preferences); off after that stays off.
+    bool aura_unlock_applied = false;
     bool xn_notice_seen = false; // the one-time "XeleeNet unlocked" special message has shown (ifprize.c)
     // VS Mode > Xelee Melee > Capture the Flag's rules (src/pc/ctf_rules_menu.cpp),
     // kept for next time as Melee keeps its own: the lobby's defaults

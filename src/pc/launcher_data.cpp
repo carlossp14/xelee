@@ -375,7 +375,8 @@ Preferences load_preferences(const std::filesystem::path& path) {
                    key == "frozen_stadium" || key == "free_camera" || key == "ucf" ||
                    key == "slippi_fixes" || key == "cstick_1p" || key == "reverb" || key == "spatial_audio" ||
                    key == "stage_sounds" || key == "xr_spacewarp" ||
-                   key == "xr_shadow" || key == "xr_place_hold" || key == "xn_notice_seen")
+                   key == "xr_shadow" || key == "xr_place_hold" || key == "xn_notice_seen" ||
+                   key == "aura_unlock_applied")
         {
             int value;
             if (row >> value && (value == 0 || value == 1)) {
@@ -409,6 +410,8 @@ Preferences load_preferences(const std::filesystem::path& path) {
                     prefs.xr_place_hold = value;
                 else if (key == "xn_notice_seen")
                     prefs.xn_notice_seen = value;
+                else if (key == "aura_unlock_applied")
+                    prefs.aura_unlock_applied = value;
             }
         } else if (key == "xr_foveation") {
             int value;
@@ -446,6 +449,15 @@ Preferences load_preferences(const std::filesystem::path& path) {
             row >> std::hex >> prefs.install_id;
         }
     }
+#if defined(__ANDROID__) && defined(AURORA_ENABLE_OPENXR)
+    // A settings file from before the Aura build unlocked everything by
+    // default says unlock_all 0 without anyone having chosen it: turn it on
+    // once. The mark is saved with the settings, so turning it off later sticks.
+    if (!prefs.aura_unlock_applied) {
+        prefs.unlock_all = true;
+        prefs.aura_unlock_applied = true;
+    }
+#endif
     return prefs;
 }
 
@@ -480,7 +492,8 @@ bool save_preferences(
          << "\nxr_spacewarp " << prefs.xr_spacewarp << "\nxr_foveation " << prefs.xr_foveation
          << "\nxr_shadow " << prefs.xr_shadow
          << "\nxr_place_hold " << prefs.xr_place_hold << "\nxr_lighting " << prefs.xr_lighting << '\n';
-    text << "xn_notice_seen " << prefs.xn_notice_seen << '\n';
+    text << "xn_notice_seen " << prefs.xn_notice_seen << "\naura_unlock_applied " << prefs.aura_unlock_applied
+         << '\n';
     text << "ctf_caps " << prefs.ctf_caps << "\nctf_minutes " << prefs.ctf_minutes << "\nctf_return "
          << prefs.ctf_return << "\nctf_home " << prefs.ctf_home << "\nctf_slow " << prefs.ctf_slow
          << "\nctf_items " << prefs.ctf_items << '\n';
