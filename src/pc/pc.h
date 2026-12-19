@@ -114,6 +114,8 @@ bool pc_is_input_hud_enabled(void);
 
 /* Set once the window is closed; the game loop is expected to exit. */
 extern bool pc_exit_requested;
+/* Shut the platform down (the XR thread first), then exit(code) (main.c). */
+void pc_exit(int code) __attribute__((noreturn));
 /* Options' Restart now (src/pc/settings_page.cpp): leave as the window's
  * close does, then start again with the same arguments and the disc being
  * played, past the launcher (main.c). Available where the game can start

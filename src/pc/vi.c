@@ -307,7 +307,7 @@ void pc_frame_boundary(void) {
     if (pc_exit_requested) {
         pc_net_match_stop();
         pc_net_disconnect();
-        exit(0);
+        pc_exit(0);
     }
 
 #ifdef __EMSCRIPTEN__
@@ -436,7 +436,7 @@ void pc_frame_boundary(void) {
             if (event->type == AURORA_EXIT) {
                 pc_net_match_stop();
                 pc_net_disconnect();
-                exit(0);
+                pc_exit(0);
             }
             ++event;
         }

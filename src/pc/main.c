@@ -454,6 +454,17 @@ static void pc_shutdown_once(void) {
     aurora_shutdown();
 }
 
+/* pc.h. exit() runs the atexit handlers and static destructors newest first,
+ * so a library loaded after main registered pc_shutdown_once (the OpenXR
+ * runtime, loaded when the session starts) is torn down before it: on the
+ * Aura the XR thread, still locating views, then locked the runtime's
+ * destroyed stats mutex and aborted the app as it closed. Shut down first,
+ * then exit (the atexit call is then a no-op). */
+void pc_exit(int code) {
+    pc_shutdown_once();
+    exit(code);
+}
+
 /* SIGINT/SIGTERM only ask the loops to leave; they run the real exit path
  * themselves (the launcher's loop, pc_frame_boundary in vi.c). exit() from
  * here ran the static destructors on whatever this thread was doing: once
@@ -963,6 +974,8 @@ MELEE_EXPORT int main(int argc, char* argv[]) {
     pc_menu_init(info.window);
     pc_platform_init();
     aurora_card_set_present(card);
+    pc_log_line("save: memory card %s, unlock everything %s", card ? "present" : "absent",
+        pc_is_unlock_all_enabled() ? "on" : "off");
     int rc = melee_main();
     pc_shutdown_once();
     return rc;
