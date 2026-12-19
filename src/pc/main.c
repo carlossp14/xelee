@@ -471,12 +471,16 @@ static void pc_shutdown_once(void) {
  * to exec (MeleeActivity restarts the game itself). Flush the logs and leave
  * without them. */
 void pc_exit(int code) {
-    pc_shutdown_once();
 #if defined(__ANDROID__)
-    pc_log_line("exit: shut down; leaving without static destructors (%d)", code);
-    fflush(NULL);
+    pc_log_line("exit: shutting down, then leaving without static destructors (%d)", code);
+    pc_shutdown_once();
+    /* The log file is flushed per line; only stdio's own streams here (not
+     * fflush(NULL), which would wait on a stream another thread holds). */
+    fflush(stdout);
+    fflush(stderr);
     _exit(code);
 #else
+    pc_shutdown_once();
     exit(code);
 #endif
 }

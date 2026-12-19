@@ -2810,7 +2810,7 @@ static inline void cycleTeam(struct CSSCursorData* cursor, CSSDoor* dp, s32 di)
 
 #ifdef TARGET_PC
 /* Port 1's hand took up a coin on a click of the pointer and the click is
- * still held (mnCharSel_CursorThink); where the coin was when it did. */
+ * still held (mnCharSel_CursorThink); where the pointer was when it did. */
 static bool css_pointer_drag;
 static float css_pointer_drag_x, css_pointer_drag_y;
 #endif
@@ -2974,7 +2974,8 @@ void mnCharSel_CursorThink(HSD_GObj* gobj)
          * An empty hand takes up the coin nearest (3.8, -2.6) from it within
          * 3 (below), so a click with the pointer on a coin first moves the
          * hand there. A coin taken up so and carried more than that far
-         * with the click held is put down where the click lets go: A there. */
+         * from where the click took it, with the click held, is put down
+         * where the click lets go: A there. */
         {
             float px, py, w[3];
             bool leads;
@@ -2997,15 +2998,22 @@ void mnCharSel_CursorThink(HSD_GObj* gobj)
                             const f32 my = w[1] - css_pointer_drag_y;
                             if (buttons & HSD_PAD_A) {
                                 drag = true;
-                            } else if (mx * mx + my * my > 9.0f) {
+                            } else if (mx * mx + my * my > 9.0f &&
+                                       mnCharSel_803F0E8C[cursor->x4]
+                                               .data->state == 0)
+                            {
                                 trigger |= HSD_PAD_A;
                             }
                         }
                     } else {
                         cursor->xC = w[0];
                         cursor->x10 = w[1];
+                        /* Melee takes up a coin only with the hand at
+                         * 0.2 <= y <= 22 (door_clicks): a click below is
+                         * on a door's buttons, above on the top bar. */
                         if ((trigger & HSD_PAD_A) &&
-                            mnCharSel_803F0E8C[cursor->x4].data->state == 0)
+                            mnCharSel_803F0E8C[cursor->x4].data->state == 0 &&
+                            w[1] >= 0.2f && w[1] <= 22.0f)
                         {
                             /* The coins the hand may take up (door_clicks) */
                             f32 best = 9.0f;
@@ -3018,6 +3026,9 @@ void mnCharSel_CursorThink(HSD_GObj* gobj)
                                 const f32 cy = w[1] - mc->xC;
                                 if (dp->p_kind != 3 && dp->sel_icon < 0x19U &&
                                     (dp->p_kind != 0 || cursor->x4 == ci) &&
+                                    (!gmOnline_XnFlow() || cursor->x4 == ci ||
+                                     (ci < css_xn_seats &&
+                                      cssXnCpuHand(cursor->x4))) &&
                                     mc->x5 == 0 && cx * cx + cy * cy < best)
                                 {
                                     best = cx * cx + cy * cy;
@@ -3033,15 +3044,18 @@ void mnCharSel_CursorThink(HSD_GObj* gobj)
                                 cursor->x10 = mc->xC + 2.6f < 21.5f
                                                   ? mc->xC + 2.6f
                                                   : 21.5f;
-                                css_pointer_drag_x = mc->x8;
-                                css_pointer_drag_y = mc->xC;
+                                css_pointer_drag_x = w[0];
+                                css_pointer_drag_y = w[1];
                                 drag = true;
                             }
                         }
                     }
                 }
             }
-            css_pointer_drag = drag;
+            /* The other ports' cursors leave the pointer's drag be. */
+            if (steering == 0) {
+                css_pointer_drag = drag;
+            }
         }
 #endif
 
