@@ -349,7 +349,7 @@ void OSResetSystem(int reset, u32 resetCode, BOOL forceMenu) {
     (void)resetCode;
     (void)forceMenu;
     fprintf(stderr, "OSResetSystem: exiting\n");
-    exit(0);
+    pc_exit(0);
 }
 
 u32 OSGetResetCode(void) {

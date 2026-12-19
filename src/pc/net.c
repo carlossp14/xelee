@@ -4044,7 +4044,7 @@ static void exit_if_test_done(void) {
     if (s_exit_after > 0 && net.frame >= s_exit_after - 16) {
         pc_log_line("net: test done at frame %d", net.frame);
         pc_net_disconnect(); /* BYE goes out, the peer need not wait out the timeout */
-        exit(0);
+        pc_exit(0);
     }
 }
 

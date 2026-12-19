@@ -23,6 +23,7 @@
 #endif
 
 #include "pc/pc.h"
+#include "pc/slp.h"
 #include "pc/android_hooks.h"
 #include "pc/fight_map.h"
 #include "pc/launcher.h"
@@ -441,6 +442,7 @@ static void pc_shutdown_once(void) {
         return;
     }
     done = true;
+    pc_slp_shutdown(); /* a recording's last frames, while SDL is still up */
     pc_net_match_stop();
     pc_net_disconnect();
     pc_xn_exit(); /* a LAN lobby's goodbye */

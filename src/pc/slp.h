@@ -25,6 +25,8 @@ void pc_slp_match_start(const struct StartMeleeData* data);
 /* The match scene is leaving (gmvs.c gm_Scene_Vs_OnExit): every staged frame
  * is written, Game End included if it happened, and the file is closed. */
 void pc_slp_match_end(void);
+/* Finish a recording and stop its writer (main.c's shutdown; idempotent). */
+void pc_slp_shutdown(void);
 /* Around every simulation tick, fresh or re-run (gmscene.c gm_RunSimTick).
  * `proc_mask` is the GObj p_link mask the tick ran its procs under; a tick
  * whose mask held the fighters (pause, GAME! freeze) is no replay frame. */

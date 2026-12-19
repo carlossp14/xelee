@@ -249,6 +249,12 @@ static void on_exit_finish(void) {
     slp_writer_shutdown();
 }
 
+/* slp.h: main.c's shutdown, before SDL goes; the atexit hook then finds
+ * nothing left to do. */
+void pc_slp_shutdown(void) {
+    on_exit_finish();
+}
+
 void pc_slp_match_start(const struct StartMeleeData* data) {
     pc_slp_play_match_start();
     if (s_rec) {
@@ -330,7 +336,7 @@ void pc_slp_match_start(const struct StartMeleeData* data) {
     s_rec = true;
     if (!s_atexit) {
         s_atexit = true;
-        atexit(on_exit_finish); /* runs before main.c's shutdown, registered earlier */
+        atexit(on_exit_finish); /* main.c's shutdown finishes first (pc_slp_shutdown) */
     }
     pc_log_line(
         "slp: recording match on stage %u (%s)", (unsigned)s_stage, s_net ? "netplay" : "offline");
