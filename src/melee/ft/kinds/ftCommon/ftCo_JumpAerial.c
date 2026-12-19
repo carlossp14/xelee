@@ -16,6 +16,7 @@
 #include "ftCo_ItemParasolOpen.h"
 #include "ftCo_ItemScrew.h"
 #include "ftCo_ItemThrow.h"
+#include "ftCo_Jump.h"
 #include "ftCo_SpecialAir.h"
 #include <melee/ft/fighter.h>
 #include <melee/ft/ft_081B.h>
@@ -48,7 +49,11 @@ bool ft_did_jump(Fighter* fp, bool arg1)
 {
     if (fp->x1968_jumpsUsed < fp->co_attrs.max_jumps &&
         ((fp->input.lstick[0].y >= p_ftCommonData->tap_jump_threshold &&
-          fp->active_timer.lstick.y < p_ftCommonData->tap_jump_window) ||
+          fp->active_timer.lstick.y < p_ftCommonData->tap_jump_window
+#ifdef TARGET_PC
+          && ftCo_Jump_TapAllowed(fp) /* Tap jump off: X and Y alone */
+#endif
+          ) ||
          fp->input.pressed_buttons & HSD_PAD_XY) &&
         !(arg1 && (fp->x68A < p_ftCommonData->x1C)))
     {

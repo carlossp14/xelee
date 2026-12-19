@@ -2,6 +2,7 @@
 #include "ftCo_Fall.h"
 #include "ftCo_FallAerial.h"
 #include "ftCo_ItemScrew.h"
+#include "ftCo_Jump.h"
 #include "ftCo_JumpAerial.h"
 #include <melee/ft/fighter.h>
 #include <melee/ft/ft_081B.h>
@@ -61,7 +62,11 @@ bool ftCo_800D730C(Fighter_GObj* gobj, bool arg1)
             r29 = 0;
         }
         r4 = 1;
-        if (!(fp->input.lstick[0].y >= p_ftCommonData->tap_jump_threshold) &&
+        if (!(fp->input.lstick[0].y >= p_ftCommonData->tap_jump_threshold
+#ifdef TARGET_PC
+              && ftCo_Jump_TapAllowed(fp) /* Tap jump off: X and Y alone */
+#endif
+              ) &&
             !(fp->input.held_buttons[0] & 0xC00))
         {
             r4 = 0;

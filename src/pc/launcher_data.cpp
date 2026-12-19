@@ -429,6 +429,10 @@ Preferences load_preferences(const std::filesystem::path& path) {
             int value;
             if (row >> value && (value == 0 || value == 1))
                 prefs.hud_mode = value;
+        } else if (key == "tap_jump") {
+            int value;
+            if (row >> value && value >= 0 && value <= 2)
+                prefs.tap_jump = value;
         } else if (key == "music_volume" || key == "sfx_volume") {
             float value;
             if (row >> value && std::isfinite(value) && value >= 0.0f && value <= 1.0f)
@@ -487,6 +491,7 @@ bool save_preferences(
          << "\ninstall_id " << std::hex << prefs.install_id << std::dec << '\n';
     text << "reverb " << prefs.reverb << '\n';
     text << "slippi_fixes " << prefs.slippi_fixes << "\ncstick_1p " << prefs.cstick_1p << '\n';
+    text << "tap_jump " << prefs.tap_jump << '\n';
     text << "spatial_audio " << prefs.spatial_audio << "\nstage_sounds " << prefs.stage_sounds
          << "\nxr_resolution " << prefs.xr_resolution
          << "\nxr_spacewarp " << prefs.xr_spacewarp << "\nxr_foveation " << prefs.xr_foveation

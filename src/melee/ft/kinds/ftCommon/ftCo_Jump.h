@@ -16,4 +16,10 @@
 /* 0CB474 */ void ftCo_Jump_Phys(Fighter_GObj* gobj);
 /* 0CB4B0 */ void ftCo_Jump_Coll(Fighter_GObj* gobj);
 
+#ifdef TARGET_PC
+/* Whether the control stick's up may jump for this fighter (Tap jump,
+ * pc_is_tap_jump_enabled); ftCo_Jump.c. */
+bool ftCo_Jump_TapAllowed(Fighter* fp);
+#endif
+
 #endif

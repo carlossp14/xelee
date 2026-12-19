@@ -27,11 +27,40 @@
 #include <melee/ft/kinds/ftPeach/ftpeachfloat.h>
 #include <melee/ft/types.h>
 
+#ifdef TARGET_PC
+#include <melee/pl/player.h>
+#include <pc/pc.h>
+
+/// Tap jump (Options > Gameplay; pc_is_tap_jump_enabled). Off, the control
+/// stick's up no longer jumps for a human's fighters, on the ground or in the
+/// air (here, fn_800CAF78, ft_did_jump and ftCo_800D730C), and X and Y do, as
+/// with the later games' Tap jump off. Up-specials, up-tilts and up-smashes
+/// read the stick in their own checks and are unchanged; a jump simply no
+/// longer takes their frame first. Nana reads her Popo's port, so the two
+/// still jump together; a CPU keeps Melee's tap jump, which its AI uses. The
+/// ledge's up still jumps (CliffWait), as it does in those games. Online and
+/// replays play Melee's own (launcher.cpp), so a session never disagrees.
+bool ftCo_Jump_TapAllowed(Fighter* fp)
+{
+    if (fp->motion_id == ftCo_MS_CliffWait) {
+        return true;
+    }
+    if (Player_GetPlayerSlotType(fp->player_idx) != Gm_PKind_Human) {
+        return true;
+    }
+    return pc_is_tap_jump_enabled(fp->pad_port);
+}
+#endif
+
 ftCo_JumpInput ftCo_Jump_GetInput(Fighter_GObj* gobj)
 {
     Fighter* fp = GET_FIGHTER(gobj);
     if ((fp->input.lstick[0].y >= p_ftCommonData->tap_jump_threshold) &&
-        (fp->active_timer.lstick.y < p_ftCommonData->tap_jump_window))
+        (fp->active_timer.lstick.y < p_ftCommonData->tap_jump_window)
+#ifdef TARGET_PC
+        && ftCo_Jump_TapAllowed(fp)
+#endif
+    )
     {
         return JumpInput_LStick;
     }
@@ -69,7 +98,11 @@ bool fn_800CAF78(Fighter_GObj* gobj)
 
     if ((fp->input.lstick[0].y >=
          p_ftCommonData->relaxed_tap_jump_threshold) &&
-        (fp->active_timer.lstick.y < p_ftCommonData->tap_jump_window))
+        (fp->active_timer.lstick.y < p_ftCommonData->tap_jump_window)
+#ifdef TARGET_PC
+        && ftCo_Jump_TapAllowed(fp)
+#endif
+    )
     {
         ftCo_KneeBend_Enter(gobj, JumpInput_LStick);
         return true;

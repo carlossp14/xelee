@@ -494,7 +494,7 @@ class Launcher final : public Rml::EventListener {
                 "stage-sounds", "defaults-audio"};
         case 2:
             return {"unlock-all", "frozen-stadium", "free-camera", "ucf", "slippi-fixes",
-                "cstick-1p", "xr-place", "defaults-cheats"};
+                "cstick-1p", "tap-jump", "xr-place", "defaults-cheats"};
         case 4:
             return {"auth-sign-in", "auth-sign-out", "auth-email", "auth-password", "net-name",
                 "net-delay"};
@@ -772,6 +772,8 @@ class Launcher final : public Rml::EventListener {
                                  prefs.slippi_fixes ? "On" : "Off");
         text("cstick-1p", std::getenv("MELEE_CSTICK_1P") ? "Environment override" :
                               prefs.cstick_1p ? "On" : "Off");
+        text("tap-jump", std::getenv("MELEE_TAP_JUMP") ? "Environment override" :
+                             pc_settings_tap_jump_name(prefs.tap_jump));
         text("unlock-all", prefs.unlock_all ? "Unlocked" : "Normal");
         text("backend", backend_name(prefs.backend));
         slider("volume", prefs.volume * 100.0f);
@@ -925,6 +927,7 @@ class Launcher final : public Rml::EventListener {
             prefs.ucf = d.ucf;
             prefs.slippi_fixes = d.slippi_fixes;
             prefs.cstick_1p = d.cstick_1p;
+            prefs.tap_jump = d.tap_jump;
             prefs.xr_place_hold = d.xr_place_hold;
             message = "Gameplay settings are back to their defaults.";
         } else if (id == "defaults-launcher") {
@@ -1112,6 +1115,11 @@ class Launcher final : public Rml::EventListener {
             save();
             refresh_settings();
             element("cstick-1p")->Focus();
+        } else if (id == "tap-jump") {
+            prefs.tap_jump = (prefs.tap_jump + 1) % 3;
+            save();
+            refresh_settings();
+            element("tap-jump")->Focus();
         } else if (id == "unlock-all") {
             prefs.unlock_all = !prefs.unlock_all;
             save();
@@ -1876,7 +1884,7 @@ public:
                 "port-check-update"};
         case 2:
             return {"unlock-all", "frozen-stadium", "free-camera", "ucf", "slippi-fixes",
-                "cstick-1p"};
+                "cstick-1p", "tap-jump"};
         case 4:
             return {"auth-email", "auth-password", "auth-sign-in", "auth-sign-out", "net-name",
                 "net-delay"};
@@ -1992,6 +2000,8 @@ public:
                                   prefs.slippi_fixes ? "On" : "Off");
         label("cstick-1p", std::getenv("MELEE_CSTICK_1P") ? "Environment override" :
                                prefs.cstick_1p ? "On" : "Off");
+        label("tap-jump", std::getenv("MELEE_TAP_JUMP") ? "Environment override" :
+                              pc_settings_tap_jump_name(prefs.tap_jump));
         label("unlock-all", prefs.unlock_all ? "Unlocked" : "Normal");
         label("backend", backend_name(prefs.backend));
         slider("volume", prefs.volume * 100.0f);
@@ -2196,6 +2206,8 @@ public:
             prefs.slippi_fixes = !prefs.slippi_fixes;
         } else if (id == "cstick-1p") {
             prefs.cstick_1p = !prefs.cstick_1p;
+        } else if (id == "tap-jump") {
+            prefs.tap_jump = (prefs.tap_jump + 1) % 3;
         } else if (id == "unlock-all") {
             prefs.unlock_all = !prefs.unlock_all;
         } else if (id == "backend") {
@@ -2568,6 +2580,32 @@ extern "C" bool pc_is_cstick_1p_enabled(void) {
     static const char* env = std::getenv("MELEE_CSTICK_1P");
     return env ? env[0] != '0' : prefs.cstick_1p;
 }
+/* Tap jump, for the player on `port` (ftCo_Jump_TapAllowed): whether the
+ * stick's up jumps, as in Melee, or only X and Y do. "GameCube pads only"
+ * keeps Melee's on a GameCube controller (through an adapter) and turns it
+ * off on any other pad, the keyboard and the hands. The simulation reads it,
+ * so an online or replay run plays Melee's own, Slippi's too: tap jump on.
+ * MELEE_TAP_JUMP=0|1 overrides the preference. */
+extern "C" bool pc_is_tap_jump_enabled(int port) {
+    if (pc_net_deterministic()) {
+        return true;
+    }
+    static const char* env = std::getenv("MELEE_TAP_JUMP");
+    if (env) {
+        return env[0] != '0';
+    }
+    if (prefs.tap_jump != 2) {
+        return prefs.tap_jump == 0;
+    }
+    if (port < 0 || port >= PAD_CHANMAX) {
+        return false;
+    }
+    PADStatus adapter;
+    return PADIsGCAdapter((u32)port) || pc_gcadapter_status(port, &adapter);
+}
+extern "C" const char* pc_settings_tap_jump_name(int mode) {
+    return mode == 1 ? "Off" : mode == 2 ? "GameCube pads only" : "On";
+}
 extern "C" int pc_get_hud_mode(void) {
     return prefs.hud_mode;
 }
@@ -2635,7 +2673,7 @@ extern "C" void pc_settings_graphics_defaults(PcGraphicsSettings* out) {
 }
 static PcGameplaySettings gameplay_of(const launcher::Preferences& p) {
     return {p.unlock_all, p.frozen_stadium, p.free_camera, p.ucf, p.slippi_fixes, p.cstick_1p,
-        p.xr_place_hold};
+        p.xr_place_hold, p.tap_jump};
 }
 extern "C" void pc_settings_gameplay(PcGameplaySettings* out) {
     *out = gameplay_of(prefs);
@@ -2650,6 +2688,7 @@ extern "C" void pc_settings_set_gameplay(const PcGameplaySettings* s) {
     prefs.ucf = s->ucf;
     prefs.slippi_fixes = s->slippi_fixes;
     prefs.cstick_1p = s->cstick_1p;
+    prefs.tap_jump = std::clamp(s->tap_jump, 0, 2);
     if (s->place_hold != prefs.xr_place_hold) {
         prefs.xr_place_hold = s->place_hold;
         pc_xr_place_set_hold(prefs.xr_place_hold);

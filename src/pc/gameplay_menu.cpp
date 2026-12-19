@@ -73,6 +73,26 @@ std::vector<Row> rows() {
     v.push_back(toggle(nullptr, "C-Stick in 1P",
                        "Smash attacks and aerials on the C-stick in the 1P modes, not the camera.",
                        &PcGameplaySettings::cstick_1p, "MELEE_CSTICK_1P"));
+    {
+        Row tap;
+        tap.name = "Tap jump";
+        tap.hint = "Up on the stick jumps, as in Melee. Off: X and Y jump; up-B and up-smash still work.";
+        tap.kind = Kind::Choice;
+        tap.count = 3;
+        tap.get = [] { return s_play.tap_jump; };
+        tap.set = [](int i) {
+            s_play.tap_jump = i;
+            save();
+        };
+        tap.label = [](int i) { return std::string(pc_settings_tap_jump_name(i)); };
+        tap.hint_now = [] {
+            return s_play.tap_jump == 2 ? "Off on gamepads, the keyboard and hands; on with a GameCube controller."
+                                        : nullptr;
+        };
+        tap.available = [] { return std::getenv("MELEE_TAP_JUMP") == nullptr; };
+        tap.note = [] { return std::getenv("MELEE_TAP_JUMP") != nullptr ? "SET BY ENVIRONMENT" : ""; };
+        v.push_back(tap);
+    }
     v.push_back(toggle(nullptr, "Hazardless stages",
                        "Pokemon Stadium keeps its neutral form, with no transformations.",
                        &PcGameplaySettings::frozen_stadium, "MELEE_FROZEN_STADIUM"));

@@ -67,12 +67,15 @@ typedef struct PcGameplaySettings {
     bool free_camera;    /* the pause camera's rotation and zoom (not the Aura) */
     bool ucf, slippi_fixes, cstick_1p;
     bool place_hold;     /* XR: each fight's first frame held to place the stage */
+    int tap_jump;        /* 0 on (Melee's), 1 off, 2 on GameCube controllers only */
 } PcGameplaySettings;
 
 void pc_settings_gameplay(PcGameplaySettings* out);
 /* Saves; each is read as the game runs. */
 void pc_settings_set_gameplay(const PcGameplaySettings* s);
 void pc_settings_gameplay_defaults(PcGameplaySettings* out);
+/* Tap jump's values, by PcGameplaySettings::tap_jump: "On", "Off", ... */
+const char* pc_settings_tap_jump_name(int mode);
 
 /* VS Mode > Xelee Melee > Capture the Flag's rules (ctf_rules_menu.cpp), read
  * as each match starts (gmctfmode.c). */

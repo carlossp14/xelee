@@ -602,6 +602,29 @@ void ftParts_80074B0C(Fighter_GObj* gobj, int model_idx, int val)
     }
 }
 
+#ifdef TARGET_PC
+/* The vis walks below run `i` up to vis->model_num, which is the owner's
+ * model count, not the table's. Kirby's Game & Watch copy (ftkirby.c,
+ * ftKb_SpecialN_800F14B4) puts its one-row table (PlKbCpGw.dat, hat + 0x18)
+ * into fp->x5AC.xC[4], and Kirby has two models, so row 1 is read past the
+ * end: it is the hat's vis_table, whose first word is a relocated pointer.
+ * On GameCube that pointer is 0x8xxxxxxx, negative as an int, so the row
+ * walks nothing. Here a slot is the low half of the host address (or a
+ * 0x02xxxxxx external tag), positive whenever the archive sits below
+ * 0x80000000 -- as it did on the Aura -- and the walk then reads row 0's
+ * DObj index bytes {3..9} as a pointer (SIGSEGV at 0x07080900 in
+ * ftParts_80074D7C, Adventure's Green Greens Kirby cutscene, vi0501.c).
+ * Real row counts are small; anything from 16MB up is a slot, so read it
+ * as GameCube did. */
+static inline int ftParts_VisRows(FtPartsVisLookup* row)
+{
+    int n = row->x0;
+    return (u32) n >= 0x01000000u ? -1 : n;
+}
+#else
+#define ftParts_VisRows(row) ((row)->x0)
+#endif
+
 void ftParts_80074B6C(Fighter* fp, FtPartsVis* vis, int idx,
                       DObjList* dobj_list)
 {
@@ -611,7 +634,7 @@ void ftParts_80074B6C(Fighter* fp, FtPartsVis* vis, int idx,
         for (i = 0; i < vis->model_num; i++) {
             int r25 = (int) fp->x5F4_arr[i].idx; // r25
             int j;                               // r24
-            for (j = 0; j < lookup[i].x0; j++) {
+            for (j = 0; j < ftParts_VisRows(&lookup[i]); j++) {
                 TempS* r27 = &DP(TempS, lookup[i].x4)[j]; // r27
                 u8* r0 = DP(u8, r27->x4);              // r0
                 if (j == r25) {
@@ -638,7 +661,7 @@ void ftParts_80074CA0(FtPartsVis* vis, int idx, DObjList* dobj_list)
         int i; // r24
         for (i = 0; i < vis->model_num; i++) {
             int j; // r23
-            for (j = 0; j < lookup[i].x0; j++) {
+            for (j = 0; j < ftParts_VisRows(&lookup[i]); j++) {
                 TempS* r26; // r26
                 int k;      // r22
                 u8* r29;    // r29
@@ -660,7 +683,7 @@ void ftParts_80074D7C(FtPartsVis* vis, int idx, DObjList* dobj_list)
         int i; // r24
         for (i = 0; i < vis->model_num; i++) {
             int j; // r23
-            for (j = 0; j < lookup[i].x0; j++) {
+            for (j = 0; j < ftParts_VisRows(&lookup[i]); j++) {
                 TempS* r26; // r26
                 int k;      // r22
                 u8* r29;    // r29

@@ -147,6 +147,7 @@ bool pc_is_free_camera_enabled(void);
 bool pc_is_ucf_enabled(void);
 bool pc_is_slippi_fixes_enabled(void); /* wobbling, neutral spawns, freeze-glitch fix */
 bool pc_is_cstick_1p_enabled(void);    /* the C-stick attacks in the 1P modes */
+bool pc_is_tap_jump_enabled(int port); /* the stick's up jumps for this port's player */
 int pc_get_hud_mode(void);
 float pc_get_music_volume(void);
 float pc_get_sfx_volume(void);
