@@ -51,6 +51,9 @@ struct Preferences {
     // Tap jump: 0 the stick's up jumps (Melee's own), 1 only X and Y do, 2 the
     // stick jumps on a GameCube controller only (off on other gamepads, the
     // keyboard and the hands). The XREAL Aura's players bring Bluetooth pads.
+    // Peach's float and the wall tech's jump on stick up stay as in Melee.
+    // Online and replays always play it on; an offline game recorded with it
+    // off plays back with it on.
 #if defined(__ANDROID__) && defined(AURORA_ENABLE_OPENXR)
     int tap_jump = 2;
 #else

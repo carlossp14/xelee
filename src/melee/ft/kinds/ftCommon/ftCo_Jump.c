@@ -36,16 +36,23 @@
 /// air (here, fn_800CAF78, ft_did_jump and ftCo_800D730C), and X and Y do, as
 /// with the later games' Tap jump off. Up-specials, up-tilts and up-smashes
 /// read the stick in their own checks and are unchanged; a jump simply no
-/// longer takes their frame first. Nana reads her Popo's port, so the two
-/// still jump together; a CPU keeps Melee's tap jump, which its AI uses. The
-/// ledge's up still jumps (CliffWait), as it does in those games. Online and
-/// replays play Melee's own (launcher.cpp), so a session never disagrees.
+/// longer takes their frame first. A CPU keeps Melee's tap jump, which its AI
+/// uses. Nana is always CPU-driven (ftCo_IsCpuControlled), though her slot
+/// reads Human: while she follows her Popo she replays his inputs
+/// (cpu.xFA_b7, ftCo_800B0AF4), so she takes his port's setting and the two
+/// still jump together; apart from him her own AI steers her and keeps tap
+/// jump. The ledge's up still jumps (CliffWait), as it does in those games.
+/// Online and replays play Melee's own (launcher.cpp), so a session never
+/// disagrees.
 bool ftCo_Jump_TapAllowed(Fighter* fp)
 {
     if (fp->motion_id == ftCo_MS_CliffWait) {
         return true;
     }
     if (Player_GetPlayerSlotType(fp->player_idx) != Gm_PKind_Human) {
+        return true;
+    }
+    if (fp->is_sub_fighter && !fp->cpu.xFA_b7) {
         return true;
     }
     return pc_is_tap_jump_enabled(fp->pad_port);

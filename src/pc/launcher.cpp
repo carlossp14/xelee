@@ -2582,9 +2582,12 @@ extern "C" bool pc_is_cstick_1p_enabled(void) {
 }
 /* Tap jump, for the player on `port` (ftCo_Jump_TapAllowed): whether the
  * stick's up jumps, as in Melee, or only X and Y do. "GameCube pads only"
- * keeps Melee's on a GameCube controller (through an adapter) and turns it
- * off on any other pad, the keyboard and the hands. The simulation reads it,
- * so an online or replay run plays Melee's own, Slippi's too: tap jump on.
+ * keeps Melee's on a GameCube controller (through an adapter, or the Switch
+ * Online one) and turns it off on any other pad, the keyboard and the hands.
+ * The simulation reads it, so an online or replay run plays Melee's own,
+ * Slippi's too: tap jump on. An offline game recorded with it off plays back
+ * with it on, so its replay can drift where a stick-up didn't jump. Peach's
+ * float and the wall tech's jump on stick up are left as in Melee.
  * MELEE_TAP_JUMP=0|1 overrides the preference. */
 extern "C" bool pc_is_tap_jump_enabled(int port) {
     if (pc_net_deterministic()) {
@@ -2601,7 +2604,8 @@ extern "C" bool pc_is_tap_jump_enabled(int port) {
         return false;
     }
     PADStatus adapter;
-    return PADIsGCAdapter((u32)port) || pc_gcadapter_status(port, &adapter);
+    return PADIsGCAdapter((u32)port) || PADGetControllerType((u32)port) == PAD_TYPE_NSO_GAMECUBE ||
+           pc_gcadapter_status(port, &adapter);
 }
 extern "C" const char* pc_settings_tap_jump_name(int mode) {
     return mode == 1 ? "Off" : mode == 2 ? "GameCube pads only" : "On";
