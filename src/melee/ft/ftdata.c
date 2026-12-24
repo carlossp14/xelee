@@ -1565,15 +1565,16 @@ static const char* extraCostumeFile(int kind, int costume_id)
                         cs->joint_name, cs->matanim_joint_name);
 }
 
+const char* ftData_ExtraCostumeFile(int ckind, int costume)
+{
+    const char* file = extraCostumeFile(Player_800325C8(ckind, 0), costume);
+    return file != NULL ? file
+                        : extraCostumeFile(Player_800325C8(ckind, 1), costume);
+}
+
 bool ftData_HasExtraCostume(int ckind, int costume)
 {
-    int i;
-    for (i = 0; i < 2; i++) {
-        if (extraCostumeFile(Player_800325C8(ckind, i), costume) != NULL) {
-            return true;
-        }
-    }
-    return false;
+    return ftData_ExtraCostumeFile(ckind, costume) != NULL;
 }
 
 /* The costume a load falls back to: the one the extra stands on. */

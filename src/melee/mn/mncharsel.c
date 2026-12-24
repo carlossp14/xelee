@@ -1430,6 +1430,104 @@ static void cssCheckExtraCostume(int door)
         pickUniqueCostume(door);
     }
 }
+
+/* The name in a door's box: the extra skin's label ("Fox +1" without one),
+ * else the fighter's. */
+static const char* cssDoorName(int door)
+{
+    static char numbered[64];
+    CSSDoor* d = &mnCharSel_803F0DFC.doors[door];
+    int ckind = icons[d->sel_icon].char_kind;
+    const char* name = lbLang_IsSavedLanguageUS() != 0 && d->sel_icon == 0x16
+                           ? (const char*) mnCharSel_803F0A48.gnw_name
+                           : gm_80160980(ckind);
+    const char* label;
+
+    /* A team's colour goes over the costume, as in mnCharSel_8025DB34. */
+    if (d->sel_icon >= 0x19U || !pc_costume_is_extra(d->costume) ||
+        (mnCharSel_804D6CF5 != 1 &&
+         mnCharSel_804D6CB0->vs.start.rules.is_teams != 0))
+    {
+        return name;
+    }
+    label = pc_skin_label(ftData_ExtraCostumeFile(ckind, d->costume));
+    if (label != NULL) {
+        return label;
+    }
+    snprintf(numbered, sizeof(numbered), "%s +%d", name,
+             pc_costume_skin(d->costume));
+    return numbered;
+}
+
+/* The portrait's texture on a door's joint: the only one of its size. */
+static HSD_TObj* cssPortraitTObj(HSD_JObj* root, u8 joint)
+{
+    HSD_JObj* j = NULL;
+    HSD_DObj* d;
+    HSD_TObj* t;
+
+    lb_80011E24(root, &j, joint, -1);
+    if (j == NULL ||
+        (j->flags & (JOBJ_INSTANCE | JOBJ_PTCL | JOBJ_SPLINE)) != 0)
+    {
+        return NULL;
+    }
+    for (d = j->u.dobj; d != NULL; d = d->next) {
+        for (t = d->mobj != NULL ? d->mobj->tobj : NULL; t != NULL;
+             t = t->next)
+        {
+            if (t->imagedesc != NULL && t->imagedesc->width == 136 &&
+                t->imagedesc->height == 188)
+            {
+                return t;
+            }
+        }
+    }
+    return NULL;
+}
+
+/* Puts the extra skin's own picture over the portrait mnCharSel_8025D5AC just
+ * set, whose next call sets the game's again. */
+static void cssShowSkinPicture(int door, int ckind, int costume)
+{
+    static HSD_ImageDesc images[4];
+    HSD_ImageDesc* im = &images[door];
+    HSD_TObj* t;
+    void* texels;
+    int width;
+    int height;
+
+    if (!pc_skin_picture(ftData_ExtraCostumeFile(ckind, costume), &texels,
+                         &width, &height))
+    {
+        return;
+    }
+    if (mnCharSel_804D6CF5 != 1) {
+        t = cssPortraitTObj(mnCharSel_804D6CC0,
+                            mnCharSel_803F0DFC.doors[door].costume_joint);
+    } else if (door != 0) {
+        t = cssPortraitTObj(mnCharSel_804D6CC4, 6);
+        if (t == NULL) {
+            t = cssPortraitTObj(mnCharSel_804D6CC4, 4);
+        }
+    } else {
+        t = cssPortraitTObj(mnCharSel_804D6CC0, 0x2D);
+        if (t == NULL) {
+            t = cssPortraitTObj(mnCharSel_804D6CC0, 0x2B);
+        }
+    }
+    if (t == NULL) {
+        return;
+    }
+    DP_SET(im->image_ptr, texels);
+    im->width = width;
+    im->height = height;
+    im->format = GX_TF_RGBA8;
+    im->mipmap = 0;
+    im->minLOD = 0.0f;
+    im->maxLOD = 0.0f;
+    t->imagedesc = im;
+}
 #endif
 
 static inline s32 getHandicapValue(int port)
@@ -1822,20 +1920,21 @@ void mnCharSel_8025DB34(u8 arg0)
                 mnCharSel_804D6CB0->vs.start.players[port].color = color;
             }
 #ifdef TARGET_PC
-            /* The portrait is the costume's it stands on, so its name says
-             * which of its skins it is: "Fox +1". */
+            /* An extra skin has its own name and picture; what has none is
+             * the costume's it stands on. */
+            hud_idx += pc_costume_base(color) * 0x1E;
+            mnCharSel_8025D5AC((int) arg0, hud_idx, 0);
             if (pc_costume_is_extra(color)) {
-                int skin = pc_costume_skin(color);
-                color = pc_costume_base(color);
+                cssShowSkinPicture(arg0, icons[final_icon].char_kind, color);
                 if (mnCharSel_803F0E8C[arg0].data->use_tag == 0) {
-                    HSD_SisLib_803A70A0(
-                        mnCharSel_803F0E8C[arg0].data->text, 0, "%s +%d",
-                        gm_80160980(icons[final_icon].char_kind), skin);
+                    HSD_SisLib_803A70A0(mnCharSel_803F0E8C[arg0].data->text, 0,
+                                        "%s", cssDoorName(arg0));
                 }
             }
-#endif
+#else
             hud_idx += color * 0x1E;
             mnCharSel_8025D5AC((int) arg0, hud_idx, 0);
+#endif
         }
     }
 }
@@ -4641,6 +4740,9 @@ void fn_802633B0(HSD_GObj* gobj)
     case 1:
         mnCharSel_8025D1C4((s32) tag->port, 1);
         if (mnCharSel_803F0DFC.doors[tag->port].sel_icon < 0x19U) {
+#ifdef TARGET_PC
+            HSD_SisLib_803A70A0(tag->name_ls, 0, "%s", cssDoorName(tag->port));
+#else
             if (lbLang_IsSavedLanguageUS() != 0 &&
                 mnCharSel_803F0DFC.doors[tag->port].sel_icon == 0x16)
             {
@@ -4653,6 +4755,7 @@ void fn_802633B0(HSD_GObj* gobj)
                         icons[mnCharSel_803F0DFC.doors[tag->port].sel_icon]
                             .char_kind));
             }
+#endif
         } else {
             HSD_SisLib_803A70A0(tag->name_ls, 0,
                                 "\x82\x6d\x82\x60\x82\x6c\x82\x64\x81\x40"
@@ -4795,6 +4898,10 @@ void fn_802633B0(HSD_GObj* gobj)
             row = (s32) cursor_row;
 
             if ((s32) cursor_row == 0) {
+#ifdef TARGET_PC
+                HSD_SisLib_803A70A0(tag->text, 0, "%s",
+                                    cssDoorName(tag->port));
+#else
                 if (lbLang_IsSavedLanguageUS() != 0 &&
                     mnCharSel_803F0DFC.doors[tag->port].sel_icon == 0x16)
                 {
@@ -4807,6 +4914,7 @@ void fn_802633B0(HSD_GObj* gobj)
                             icons[mnCharSel_803F0DFC.doors[tag->port].sel_icon]
                                 .char_kind));
                 }
+#endif
                 tag->text->default_kerning = 1;
                 if (mnCharSel_803F0DFC.doors[tag->port].sel_icon < 0x19U) {
                     tag->text->hidden = 0;

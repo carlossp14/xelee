@@ -52,6 +52,17 @@ const char* pc_skin_file(const char* stock_name, int skin, const char* joint, co
     (void)matanim;
     return NULL;
 }
+const char* pc_skin_label(const char* file) {
+    (void)file;
+    return NULL;
+}
+bool pc_skin_picture(const char* file, void** texels, int* width, int* height) {
+    (void)file;
+    (void)texels;
+    (void)width;
+    (void)height;
+    return false;
+}
 /* Netplay lobby identity and Direct Connect settings (net_lan.c, net_match.c); the lobby itself is
  * unreachable here. */
 const char* pc_get_net_name(void) {

@@ -15,18 +15,31 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* PNG, private to this file (as in xr_place.c). */
+#define STB_IMAGE_STATIC
+#define STB_IMAGE_IMPLEMENTATION
+#define STBI_ONLY_PNG
+#define STBI_NO_STDIO
+#include "pc/stb_image.h"
+
 #define MAX_SKINS 192
 /* How much bigger than its stock costume a skin may be. The heap costumes load
  * into grows by the most that takes (pc_skins_heap_extra). */
 #define SIZE_SLACK (1024 * 1024)
 /* The costumes a fight loads: four players, each up to two fighters. */
 #define FIGHT_COSTUMES 8
+/* The largest texture side the GameCube's GX takes. */
+#define PICTURE_MAX 1024
 
 typedef struct Skin {
     char disc_name[16]; /* "/Sk1FxNr.dat": the first over PlFxNr.dat */
     char path[640];
     size_t size;
     char* symbols; /* the public ones, each NUL-terminated, then an empty one */
+    char label[32];
+    bool picture_read;
+    void* picture; /* RGBA8 texels, NULL without one */
+    int width, height;
 } Skin;
 
 static Skin s_skins[MAX_SKINS];
@@ -188,6 +201,29 @@ static bool is_skin_name(const char* name) {
     return strlen(name) >= 10 && !SDL_isalnum((unsigned char)name[6]);
 }
 
+/* "PlFxNr Shadow.dat": "Shadow". Only what the menu's font call has a
+ * glyph for (HSD_SisLib_803A67EC): it takes any other byte, and the one after
+ * it, for a Shift-JIS character. */
+static void set_label(Skin* skin, const char* name) {
+    const char* end = name + strlen(name) - 4;
+    size_t n = 0;
+    name += 6;
+    while (name < end && (*name == ' ' || *name == '-' || *name == '_')) {
+        name++;
+    }
+    for (; name < end && n < sizeof skin->label - 1; name++) {
+        if ((*name >= 'a' && *name <= 'z') || (*name >= 'A' && *name <= 'Z') || (*name >= '0' && *name <= '9') ||
+            strchr(" \"',-.:#/+?!()*@%<>=[]&_", *name) != NULL)
+        {
+            skin->label[n++] = *name;
+        }
+    }
+    while (n > 0 && skin->label[n - 1] == ' ') {
+        n--;
+    }
+    skin->label[n] = '\0';
+}
+
 /* By name, a plain "PlFxNr.dat" before the labelled ones. */
 static int by_name(const void* a, const void* b) {
     const char* x = *(const char* const*)a;
@@ -233,6 +269,7 @@ void pc_skins_register(void) {
             pc_log_line("skins: %s left out: %s", names[i], error);
             continue;
         }
+        set_label(skin, names[i]);
         s_count++;
     }
     SDL_free(names);
@@ -275,4 +312,90 @@ const char* pc_skin_file(const char* stock_name, int number, const char* joint, 
         }
     }
     return NULL;
+}
+
+/* --- names and portraits (the CSS) --- */
+
+static Skin* skin_of(const char* file) {
+    for (int i = 0; file != NULL && i < s_count; i++) {
+        if (strcmp(s_skins[i].disc_name + 1, file) == 0) {
+            return &s_skins[i];
+        }
+    }
+    return NULL;
+}
+
+const char* pc_skin_label(const char* file) {
+    const Skin* skin = skin_of(file);
+    return skin != NULL && skin->label[0] != '\0' ? skin->label : NULL;
+}
+
+/* GX_TF_RGBA8: 4x4 blocks, each its 16 AR pairs, then its 16 GB pairs. The
+ * edge fills a block the picture ends in. */
+static uint8_t* to_rgba8_tiles(const uint8_t* rgba, int width, int height) {
+    const int across = (width + 3) / 4, down = (height + 3) / 4;
+    uint8_t* tiles = SDL_aligned_alloc(32, (size_t)across * (size_t)down * 64);
+    if (tiles == NULL) {
+        return NULL;
+    }
+    uint8_t* out = tiles;
+    for (int by = 0; by < down; by++) {
+        for (int bx = 0; bx < across; bx++, out += 64) {
+            for (int i = 0; i < 16; i++) {
+                const int x = SDL_min(bx * 4 + i % 4, width - 1), y = SDL_min(by * 4 + i / 4, height - 1);
+                const uint8_t* p = rgba + ((size_t)y * (size_t)width + (size_t)x) * 4;
+                out[i * 2] = p[3];
+                out[i * 2 + 1] = p[0];
+                out[32 + i * 2] = p[1];
+                out[32 + i * 2 + 1] = p[2];
+            }
+        }
+    }
+    return tiles;
+}
+
+static void read_picture(Skin* skin) {
+    char path[sizeof skin->path];
+    size_t size = 0;
+    int n = 0;
+    snprintf(path, sizeof path, "%.*s.png", (int)strlen(skin->path) - 4, skin->path);
+    if (!SDL_GetPathInfo(path, NULL)) {
+        return; /* none */
+    }
+    void* data = SDL_LoadFile(path, &size);
+    if (data == NULL || size > INT32_MAX) {
+        pc_log_line("skins: cannot read %s", path);
+        SDL_free(data);
+        return;
+    }
+    if (!stbi_info_from_memory(data, (int)size, &skin->width, &skin->height, &n) || skin->width > PICTURE_MAX ||
+        skin->height > PICTURE_MAX)
+    {
+        pc_log_line("skins: %s is no PNG of up to %d pixels a side", path, PICTURE_MAX);
+        SDL_free(data);
+        return;
+    }
+    uint8_t* rgba = stbi_load_from_memory(data, (int)size, &skin->width, &skin->height, &n, 4);
+    SDL_free(data);
+    if (rgba == NULL) {
+        pc_log_line("skins: cannot decode %s: %s", path, stbi_failure_reason());
+        return;
+    }
+    skin->picture = to_rgba8_tiles(rgba, skin->width, skin->height);
+    stbi_image_free(rgba);
+}
+
+bool pc_skin_picture(const char* file, void** texels, int* width, int* height) {
+    Skin* skin = skin_of(file);
+    if (skin == NULL) {
+        return false;
+    }
+    if (!skin->picture_read) {
+        skin->picture_read = true;
+        read_picture(skin);
+    }
+    *texels = skin->picture;
+    *width = skin->width;
+    *height = skin->height;
+    return skin->picture != NULL;
 }
