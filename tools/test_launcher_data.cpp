@@ -92,6 +92,7 @@ int main(int argc, char** argv) {
         assert(saved.find("filter_mode 2\n") != std::string::npos);
         assert(saved.find("backend 2\n") != std::string::npos);
         assert(saved.find("custom_textures 1\n") != std::string::npos);
+        assert(saved.find("extra_skins 1\n") != std::string::npos);
         assert(saved.find("unlock_all 0\n") != std::string::npos);
         assert(saved.find("hud_mode 0\n") != std::string::npos);
         assert(saved.find("frozen_stadium 0\n") != std::string::npos);
@@ -102,12 +103,12 @@ int main(int argc, char** argv) {
     }
     {
         std::ofstream f(config);
-        f << "custom_textures 0\nunlock_all 1\nhud_mode 1\nfrozen_stadium 1\nfree_camera "
+        f << "custom_textures 0\nextra_skins 0\nunlock_all 1\nhud_mode 1\nfrozen_stadium 1\nfree_camera "
              "1\nmusic_volume "
              "0.75\nsfx_volume 0.5\nreverb 0\n";
     }
     loaded = load_preferences(config);
-    assert(!loaded.custom_textures && loaded.unlock_all && loaded.hud_mode == 1 &&
+    assert(!loaded.custom_textures && !loaded.extra_skins && loaded.unlock_all && loaded.hud_mode == 1 &&
            loaded.frozen_stadium && loaded.free_camera && !loaded.reverb);
     assert(std::abs(loaded.music_volume - 0.75f) < 0.001f);
     assert(std::abs(loaded.sfx_volume - 0.5f) < 0.001f);

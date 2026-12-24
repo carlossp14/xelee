@@ -18,6 +18,12 @@
 /* 0857E0 */ void ftData_800857E0(FighterKind);
 /* 085820 */ void ftData_80085820(FighterKind, int costume_id);
 /* 0858E4 */ void ftData_800858E4(FighterKind, int costume_id);
+#ifdef TARGET_PC
+/* The costume to load for a fighter, which may be an extra skin
+ * (pc/skins.h), and the model it then has. */
+int ftData_GetCostumeToLoad(Fighter*);
+UnkCostumeStruct* ftData_GetCostume(Fighter*);
+#endif
 /* 0859A8 */ void ftData_800859A8(Fighter*);
 /* 085A14 */ void ftData_80085A14(FighterKind);
 /* 085B10 */ void ftData_80085B10(Fighter*);

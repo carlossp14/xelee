@@ -21,6 +21,7 @@
 #include "pc/net.h"
 #include "pc/pc.h"
 #include "pc/region.h"
+#include "pc/skins.h"
 #include "pc/slp.h"
 #include "pc/slp_format.h"
 
@@ -185,7 +186,7 @@ static void build_info(SlpInfoBlock* b, const StartMeleeData* d) {
         o->ckind = p->ckind;
         o->slot_type = p->slot_type;
         o->stocks = p->stocks;
-        o->color = p->color;
+        o->color = pc_costume_base(p->color); /* an extra skin has no number in a replay */
         o->slot = p->slot;
         o->spawn_pos = p->spawn_pos;
         o->spawn_dir = p->spawn_dir;

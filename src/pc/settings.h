@@ -38,6 +38,7 @@ typedef struct PcGraphicsSettings {
     int backend;         /* pc_settings_backend_name; at launch */
     /* Both. */
     bool custom_textures;
+    bool extra_skins;    /* skins.h; the CSS offers them */
     /* The Aura; as it runs but for foveation (at launch). The Aura's build
      * keeps the last three off (pin_aura, launcher.cpp): it has no row for
      * them. */

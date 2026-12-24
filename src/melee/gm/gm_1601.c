@@ -45,6 +45,9 @@
 #include <sysdolphin/baselib/random.h>
 #include <sysdolphin/baselib/sislib.h>
 #include <sysdolphin/baselib/video.h>
+#ifdef TARGET_PC
+#include "pc/skins.h"
+#endif
 
 struct lbl_80473700_t {
     /* +0 */ char pad_0[0x114];
@@ -4131,6 +4134,9 @@ void fn_80168A6C(void* arg0, void* arg1, s32 idx)
 f32 gm_80168B34(CharacterKind ckind, int arg1, int arg2)
 {
     int base;
+#ifdef TARGET_PC
+    arg2 = pc_costume_base(arg2); /* an extra skin has its costume's icon */
+#endif
     if (ckind == CKind_GKoops) {
         return 58.0F;
     }

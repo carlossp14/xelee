@@ -23,6 +23,7 @@
 #endif
 
 #include "pc/pc.h"
+#include "pc/skins.h"
 #include "pc/slp.h"
 #include "pc/android_hooks.h"
 #include "pc/fight_map.h"
@@ -972,6 +973,7 @@ MELEE_EXPORT int main(int argc, char* argv[]) {
         return 0;
     }
 #endif
+    pc_skins_dir(); /* there to copy skins into once the app has been opened */
     pc_android_set_launcher_active(true);
     const int launched = pc_launcher_run(disc, info.window);
     if (launched != 1)
@@ -996,6 +998,7 @@ MELEE_EXPORT int main(int argc, char* argv[]) {
     aurora_card_set_present(card);
     pc_log_line("save: memory card %s, unlock everything %s", card ? "present" : "absent",
         pc_is_unlock_all_enabled() ? "on" : "off");
+    pc_skins_register();
     int rc = melee_main();
     pc_shutdown_once();
     return rc;

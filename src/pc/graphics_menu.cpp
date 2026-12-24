@@ -87,6 +87,8 @@ std::vector<Row> aura_rows() {
     v.push_back(fov);
     v.push_back(toggle(nullptr, "Custom HD textures", "Load replacement textures from the textures folder.",
                        &PcGraphicsSettings::custom_textures));
+    v.push_back(toggle(nullptr, "Extra skins", "The skins folder's costumes, after a fighter's own on X and Y. Offline only.",
+                       &PcGraphicsSettings::extra_skins));
     return v;
 }
 
@@ -124,6 +126,8 @@ std::vector<Row> screen_rows() {
                        &PcGraphicsSettings::filter_mode, filters, filter_names));
     v.push_back(toggle(nullptr, "Custom HD textures", "Load replacement textures from the textures folder.",
                        &PcGraphicsSettings::custom_textures));
+    v.push_back(toggle(nullptr, "Extra skins", "The skins folder's costumes, after a fighter's own on X and Y. Offline only.",
+                       &PcGraphicsSettings::extra_skins));
     std::vector<int> backends{0};
     for (int b = pc_settings_backend_next(0); b != 0; b = pc_settings_backend_next(b))
         backends.push_back(b);

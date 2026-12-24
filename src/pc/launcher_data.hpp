@@ -37,6 +37,7 @@ struct Preferences {
     bool mute = false, fps = false, reverb = true;
     bool check_updates = true;
     bool custom_textures = true;
+    bool extra_skins = true;     // the skins folder's costumes on the character select screen (skins.h)
 #if defined(__ANDROID__) && defined(AURORA_ENABLE_OPENXR)
     bool unlock_all = true; // the XREAL Aura build: every character and stage from the start
 #else

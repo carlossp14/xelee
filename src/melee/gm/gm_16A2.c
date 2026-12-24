@@ -10,6 +10,9 @@
 #include <melee/lb/lb_00B0.h>
 #include <melee/pl/player.h>
 #include <sysdolphin/baselib/random.h>
+#ifdef TARGET_PC
+#include "pc/skins.h"
+#endif
 
 /* 46B488 */ static struct lbl_8046B488_t lbl_8046B488;
 /* 46B668 */ static struct lbl_8046B668_t lbl_8046B668;
@@ -145,6 +148,9 @@ void fn_801695BC(u8 arg0, u8 arg1, u8 arg2, const u8* arg3, s8* arg4)
     s8 colors[6];
 
     ncolors = gm_GetNumCostumesForCKind(arg0);
+#ifdef TARGET_PC
+    arg2 = pc_costume_base(arg2); /* it indexes colors */
+#endif
     if ((s8) arg0 != 0x21) {
         ncolors_s32 = ncolors;
         for (i = 0; i < ncolors; i++) {
@@ -190,6 +196,10 @@ void fn_801697FC(s8 character, s8 costume, s8 new_character, s8 new_costume,
     if (character == 0x21) {
         return;
     }
+#ifdef TARGET_PC
+    costume = pc_costume_base(costume);
+    new_costume = pc_costume_base(new_costume);
+#endif
     if (new_character == character && costume == new_costume) {
         costume = (costume + 1) % ncolors;
     }

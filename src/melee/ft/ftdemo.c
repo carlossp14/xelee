@@ -71,10 +71,15 @@ Fighter_GObj* ftDemo_CreateFighter(plAllocInfo2* alloc_info)
         fp->x24 = DP(struct Fighter_WaitAnimData, fp->ft_data->x14);
         fp->x28 = DP(void, fp->ft_data->x18);
         efAsync_LoadSync(ftData_UnkBytePerCharacter[fp->kind]);
+#ifdef TARGET_PC
+        int costume_id = ftData_GetCostumeToLoad(fp);
+#else
+        int costume_id = fp->costume_id;
+#endif
         if (!alloc_info->b0) {
-            ftData_80085820(fp->kind, fp->costume_id);
+            ftData_80085820(fp->kind, costume_id);
         } else {
-            ftData_800858E4(fp->kind, fp->costume_id);
+            ftData_800858E4(fp->kind, costume_id);
         }
         Fighter_UnkUpdateCostumeJoint_800686E4(gobj);
         {

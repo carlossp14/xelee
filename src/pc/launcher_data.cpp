@@ -372,6 +372,7 @@ Preferences load_preferences(const std::filesystem::path& path) {
             if (row >> value && std::isfinite(value) && value >= 0.75f && value <= 1.5f)
                 prefs.scale = value;
         } else if (key == "check_updates" || key == "custom_textures" || key == "unlock_all" ||
+                   key == "extra_skins" ||
                    key == "frozen_stadium" || key == "free_camera" || key == "ucf" ||
                    key == "slippi_fixes" || key == "cstick_1p" || key == "reverb" || key == "spatial_audio" ||
                    key == "stage_sounds" || key == "xr_spacewarp" ||
@@ -384,6 +385,8 @@ Preferences load_preferences(const std::filesystem::path& path) {
                     prefs.check_updates = value;
                 else if (key == "custom_textures")
                     prefs.custom_textures = value;
+                else if (key == "extra_skins")
+                    prefs.extra_skins = value;
                 else if (key == "unlock_all")
                     prefs.unlock_all = value;
                 else if (key == "frozen_stadium")
@@ -489,6 +492,7 @@ bool save_preferences(
          << prefs.frozen_stadium << "\nfree_camera " << prefs.free_camera << "\nucf " << prefs.ucf
          << "\nmusic_volume " << prefs.music_volume << "\nsfx_volume " << prefs.sfx_volume
          << "\ninstall_id " << std::hex << prefs.install_id << std::dec << '\n';
+    text << "extra_skins " << prefs.extra_skins << '\n';
     text << "reverb " << prefs.reverb << '\n';
     text << "slippi_fixes " << prefs.slippi_fixes << "\ncstick_1p " << prefs.cstick_1p << '\n';
     text << "tap_jump " << prefs.tap_jump << '\n';

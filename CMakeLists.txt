@@ -365,6 +365,7 @@ set(PC_SOURCES
         src/pc/misc.c
         src/pc/os.c
         src/pc/region.c
+        src/pc/skins.c
         src/pc/slp.c
         src/pc/slp_play.c
         src/pc/spatial_audio.c

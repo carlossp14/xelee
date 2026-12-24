@@ -38,6 +38,20 @@ int pc_get_hud_mode(void) {
 bool pc_is_custom_textures_enabled(void) {
     return false;
 }
+/* Extra skins (src/pc/skins.c): the page has no folder for them. */
+bool pc_is_extra_skins_enabled(void) {
+    return false;
+}
+unsigned pc_skins_heap_extra(void) {
+    return 0;
+}
+const char* pc_skin_file(const char* stock_name, int skin, const char* joint, const char* matanim) {
+    (void)stock_name;
+    (void)skin;
+    (void)joint;
+    (void)matanim;
+    return NULL;
+}
 /* Netplay lobby identity and Direct Connect settings (net_lan.c, net_match.c); the lobby itself is
  * unreachable here. */
 const char* pc_get_net_name(void) {

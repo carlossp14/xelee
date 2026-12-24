@@ -132,6 +132,9 @@
 #include <sysdolphin/baselib/gobj.h>
 #include <sysdolphin/baselib/jobj.h>
 #include <sysdolphin/baselib/objalloc.h>
+#ifdef TARGET_PC
+#include "pc/skins.h"
+#endif
 
 typedef struct ft_8045993C_t {
     /* +0 */ u32 pad_x0;
@@ -143,6 +146,13 @@ typedef struct ft_8045993C_t {
 /* 4598B8 */ ftData* gFtDataList[Ft_Kind_Max];
 /* 45993C */ ft_8045993C_t ft_8045993C[6];
 /* 45996C */ int ft_8045996C[Ft_Kind_Max];
+
+#ifdef TARGET_PC
+/* The extra skins' models as they load, by costume number less
+ * PC_EXTRA_COSTUME (pc/skins.h); what CostumeListsForeachCharacter is to the
+ * disc's own. */
+static UnkCostumeStruct ftData_ExtraCostumes[Ft_Kind_Max][PC_EXTRA_COSTUMES];
+#endif
 
 /// @todo All one struct maybe?
 #ifdef MUST_MATCH
@@ -198,6 +208,11 @@ void ft_800852B0(void)
             CostumeListsForeachCharacter[i].costume_list[costume_idx].pad_x8 =
                 0;
         }
+#ifdef TARGET_PC
+        for (costume_idx = 0; costume_idx < PC_EXTRA_COSTUMES; ++costume_idx) {
+            ftData_ExtraCostumes[i][costume_idx].joint = NULL;
+        }
+#endif
         unk0[i].data = NULL;
         pairs[i].data = NULL;
     }
@@ -1530,11 +1545,107 @@ void ftData_80085560(int idx, int increment)
 char ftData_assert_msg_0[] = "cant get corps model array!\n";
 char ftData_assert_msg_1[] = "HSD_ArchiveParse error!\n";
 
+#ifdef TARGET_PC
+/* The skin that `costume_id` asks for on this fighter, or NULL: it's a stock
+ * costume, or there's no such skin. Jigglypuff has none: her hats come from
+ * the stock costume's own archive (ftPr_Init_8013C360). */
+static const char* extraCostumeFile(int kind, int costume_id)
+{
+    const Fighter_CostumeStrings* cs;
+    int base = pc_costume_base(costume_id);
+
+    if (!pc_costume_is_extra(costume_id) || kind < 0 || kind >= Ft_Kind_Max ||
+        kind == Ft_Kind_Purin || ftData_803C2360[kind] == NULL ||
+        base >= CostumeListsForeachCharacter[kind].numCostumes)
+    {
+        return NULL;
+    }
+    cs = &ftData_803C2360[kind][base];
+    return pc_skin_file(cs->dat_filename, pc_costume_skin(costume_id),
+                        cs->joint_name, cs->matanim_joint_name);
+}
+
+bool ftData_HasExtraCostume(int ckind, int costume)
+{
+    int i;
+    for (i = 0; i < 2; i++) {
+        if (extraCostumeFile(Player_800325C8(ckind, i), costume) != NULL) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* The costume a load falls back to: the one the extra stands on. */
+static int stockCostume(FighterKind kind, int costume_id)
+{
+    if (pc_costume_is_extra(costume_id)) {
+        costume_id = pc_costume_base(costume_id);
+        if (costume_id >= CostumeListsForeachCharacter[kind].numCostumes) {
+            costume_id = 0;
+        }
+    }
+    return costume_id;
+}
+
+static bool loadExtraCostume(FighterKind kind, int costume_id)
+{
+    const char* file = extraCostumeFile(kind, costume_id);
+    UnkCostumeStruct* extra;
+    Fighter_CostumeStrings* cs;
+
+    if (file == NULL) {
+        return false;
+    }
+    extra = &ftData_ExtraCostumes[kind][costume_id - PC_EXTRA_COSTUME];
+    if (extra->joint == NULL) {
+        cs = &ftData_803C2360[kind][pc_costume_base(costume_id)];
+        extra->x4 = NULL;
+        if (cs->matanim_joint_name != NULL) {
+            lbArchive_80017040(&extra->x14_archive, file, &extra->joint,
+                               cs->joint_name, &extra->x4,
+                               cs->matanim_joint_name, NULL);
+        } else {
+            lbArchive_80017040(&extra->x14_archive, file, &extra->joint,
+                               cs->joint_name, NULL);
+        }
+    }
+    return true;
+}
+
+/* fp->costume_id is always a stock costume, as every table goes by it; the
+ * player's says whether a skin goes over it. */
+int ftData_GetCostumeToLoad(Fighter* fp)
+{
+    int id = Player_GetCostumeId(fp->player_idx);
+    if (pc_costume_is_extra(id) && pc_costume_base(id) == fp->costume_id) {
+        return id;
+    }
+    return fp->costume_id;
+}
+
+UnkCostumeStruct* ftData_GetCostume(Fighter* fp)
+{
+    int id = ftData_GetCostumeToLoad(fp);
+    if (extraCostumeFile(fp->kind, id) != NULL &&
+        ftData_ExtraCostumes[fp->kind][id - PC_EXTRA_COSTUME].joint != NULL)
+    {
+        return &ftData_ExtraCostumes[fp->kind][id - PC_EXTRA_COSTUME];
+    }
+    return &CostumeListsForeachCharacter[fp->kind].costume_list[fp->costume_id];
+}
+#endif
+
 void ftData_800855C8(FighterKind kind, u8 color)
 {
     int i;
     int lo;
     int hi;
+#ifdef TARGET_PC
+    const char* extra = extraCostumeFile(kind, color);
+
+    color = stockCostume(kind, color);
+#endif
 
     if (color != 0xFF &&
         color >= CostumeListsForeachCharacter[kind].numCostumes)
@@ -1551,6 +1662,12 @@ void ftData_800855C8(FighterKind kind, u8 color)
         lo = color;
         hi = color + 1;
     }
+#ifdef TARGET_PC
+    if (extra != NULL) {
+        lbDvd_800178E8(2, extra, 4, 4, 0, 1, 3, 1, 0);
+        hi = lo;
+    }
+#endif
     for (i = lo; i < hi; i++) {
         if (ftData_803C2360[kind][i].dat_filename != NULL) {
             lbDvd_800178E8(2, ftData_803C2360[kind][i].dat_filename, 4, 4, 0,
@@ -1575,6 +1692,9 @@ void ftData_8008572C(FighterKind kind)
 
 void ftData_8008578C(int arg0, u8 color)
 {
+#ifdef TARGET_PC
+    color = pc_costume_base(color); /* the hats are by stock costume */
+#endif
     if (color != 0xFF &&
         color >= CostumeListsForeachCharacter[Ft_Kind_Kirby].numCostumes)
     {
@@ -1593,6 +1713,12 @@ void ftData_800857E0(FighterKind kind)
 
 void ftData_80085820(FighterKind kind, int costume_id)
 {
+#ifdef TARGET_PC
+    if (loadExtraCostume(kind, costume_id)) {
+        return;
+    }
+    costume_id = stockCostume(kind, costume_id);
+#endif
     UnkCostumeStruct* temp_r5 =
         &CostumeListsForeachCharacter[kind].costume_list[costume_id];
     if (temp_r5->joint == NULL) {
@@ -1615,6 +1741,12 @@ void ftData_80085820(FighterKind kind, int costume_id)
 
 void ftData_800858E4(FighterKind kind, int costume_id)
 {
+#ifdef TARGET_PC
+    if (loadExtraCostume(kind, costume_id)) {
+        return;
+    }
+    costume_id = stockCostume(kind, costume_id);
+#endif
     UnkCostumeStruct* temp_r5 =
         &CostumeListsForeachCharacter[kind].costume_list[costume_id];
     if (temp_r5->joint == NULL) {

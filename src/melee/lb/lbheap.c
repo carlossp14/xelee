@@ -6,6 +6,7 @@
 #include <sysdolphin/baselib/memory.h>
 #ifdef TARGET_PC
 #include "pc/region.h"
+#include "pc/skins.h"
 #endif
 
 struct Heap {
@@ -313,6 +314,10 @@ void lbHeap_80015F3C(void)
         /* PAL files outgrow the NTSC-U RAM heaps; the PC arena has the room. */
         if (pc_region_pal && (curr_idx == 3 || curr_idx == 4)) {
             curr_heap->size *= 2;
+        }
+        /* Costumes load here, and an extra skin may be bigger than its own. */
+        if (curr_idx == LbHeapKind_AllM) {
+            curr_heap->size += pc_skins_heap_extra();
         }
 #endif
         prev_idx = desc->prev_idx;

@@ -16,6 +16,7 @@
 <div class="setting" style="display: none;"><div class="description"><h3>Anisotropic filtering <span class="badge">RESTART</span></h3></div><button id="filter">Filtering</button></div>
 <div class="setting"><div class="description"><h3>Post-processing filter</h3><p>Off presents the frame as rendered.</p></div><button id="filter-mode">Off</button></div>
 <div class="setting"><div class="description"><h3>Custom HD textures</h3><p>Load replacement textures from the textures directory.</p></div><button id="custom-textures">Enabled</button></div>
+<div class="setting"><div class="description"><h3>Extra skins</h3><p>Adds the skins folder's costumes to character select. Offline only.</p></div><button id="extra-skins">On</button></div>
 <div class="setting"><div class="description"><h3>Graphics backend <span class="badge">RESTART</span></h3></div><button id="backend">Auto</button></div>
 </div>
 <div id="page-cheats" class="page">

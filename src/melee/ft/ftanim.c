@@ -1038,10 +1038,14 @@ void ftAnim_80070308(Fighter_GObj* fighter_gobj)
     Fighter* fp = GET_FIGHTER(fighter_gobj);
     HSD_JObj* jobj = GET_JOBJ(fighter_gobj);
 
+#ifdef TARGET_PC
+    HSD_JObjAddAnimAll(jobj, NULL, ftData_GetCostume(fp)->x4, NULL);
+#else
     HSD_JObjAddAnimAll(
         jobj, NULL,
         CostumeListsForeachCharacter[fp->kind].costume_list[fp->costume_id].x4,
         NULL);
+#endif
     HSD_JObjReqAnimAll(jobj, 0.0F);
     ftAnim_80070200(fp, &DP(struct ftData_x8, fp->ft_data->x8)->x8, &fp->tobj_list, &fp->dobj_list);
 }

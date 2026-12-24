@@ -101,6 +101,7 @@ static bool slippiOffscreen(Fighter* fp);
 #include <sysdolphin/baselib/mtx.h>
 #include <sysdolphin/baselib/random.h>
 #ifdef TARGET_PC
+#include "pc/skins.h"
 #include "pc/slp.h"
 #endif
 
@@ -581,9 +582,13 @@ void Fighter_UnkUpdateCostumeJoint_800686E4(Fighter_GObj* gobj)
     Fighter* fp = GET_FIGHTER(gobj);
     HSD_JObj* jobj;
 
+#ifdef TARGET_PC
+    fp->x108_costume_joint = ftData_GetCostume(fp)->joint;
+#else
     fp->x108_costume_joint = CostumeListsForeachCharacter[fp->kind]
                                  .costume_list[fp->costume_id]
                                  .joint;
+#endif
     ftPartsPObjSetDefaultClass();
     jobj = HSD_JObjLoadJoint(fp->x108_costume_joint);
     ftPartsPObjClearDefaultClass();
@@ -733,6 +738,9 @@ void Fighter_UnkInitLoad_80068914(Fighter_GObj* gobj,
     }
 
     costume_id = Player_GetCostumeId(fp->player_idx);
+#ifdef TARGET_PC
+    costume_id = pc_costume_base(costume_id); /* ftData_GetCostumeToLoad */
+#endif
     if (costume_id >= CostumeListsForeachCharacter[fp->kind].numCostumes) {
         costume_id = 0;
     }
@@ -878,7 +886,11 @@ Fighter_GObj* Fighter_Create(struct plAllocInfo* input)
     ftData_8008572C(input->internal_id);
     Fighter_UnkInitLoad_80068914(gobj, input);
     efAsync_LoadSync(ftData_UnkBytePerCharacter[fp->kind]);
+#ifdef TARGET_PC
+    ftData_80085820(fp->kind, ftData_GetCostumeToLoad(fp));
+#else
     ftData_80085820(fp->kind, fp->costume_id);
+#endif
 
     Fighter_UnkUpdateCostumeJoint_800686E4(gobj);
 

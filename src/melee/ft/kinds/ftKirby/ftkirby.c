@@ -36,6 +36,9 @@
 #include <sysdolphin/baselib/id.h>
 #include <sysdolphin/baselib/jobj.h>
 #include <sysdolphin/baselib/random.h>
+#ifdef TARGET_PC
+#include "pc/skins.h"
+#endif
 
 typedef struct ftKirby_CostumeArchive {
     /* +0 */ HSD_Joint* joint;
@@ -2779,6 +2782,9 @@ void ftKb_SpecialN_800EED50(s32 arg0, s32 arg1)
     Fighter_CostumeStrings* costumes;
     Fighter_CostumeStrings* cs;
 
+#ifdef TARGET_PC
+    arg1 = pc_costume_base(arg1); /* the hats are by stock costume */
+#endif
     if (arg0 != -1 && arg0 != 4) {
         if (ftKb_Init_803CA9D0[arg0].filename != NULL) {
             if (((HSD_Archive**) &ft_80459B88)[arg0] == NULL) {

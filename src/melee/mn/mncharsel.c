@@ -4,6 +4,7 @@
 #ifdef TARGET_PC
 #include "pc/net.h"
 #include "pc/pc.h"
+#include "pc/skins.h"
 #include <melee/lb/lbheap.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1382,6 +1383,55 @@ static inline void pickUniqueCostume(int door)
     }
 }
 
+#ifdef TARGET_PC
+/* The extra skins (pc/skins.h) follow a fighter's own costumes on X and Y.
+ * Offline only: another player's machine hasn't got them. */
+static bool cssExtraCostume(int ckind, int costume)
+{
+    return pc_is_extra_skins_enabled() && !pc_net_active() &&
+           !gmOnline_SlippiFlow() && !gmOnline_XnFlow() &&
+           ftData_HasExtraCostume(ckind, costume);
+}
+
+/* The costume after (`dir` 1) or before (-1) `costume`. */
+static u8 cssStepCostume(int ckind, u8 costume, int dir)
+{
+    u8 order[PC_EXTRA_COSTUME + PC_EXTRA_COSTUMES];
+    int count = gm_GetNumCostumesForCKind(ckind);
+    int n = 0;
+    int at = 0;
+    int i;
+
+    for (i = 0; i < count && i < PC_EXTRA_COSTUME; i++) {
+        order[n++] = i;
+    }
+    for (i = PC_EXTRA_COSTUME; pc_costume_is_extra(i); i++) {
+        if (cssExtraCostume(ckind, i)) {
+            order[n++] = i;
+        }
+    }
+    for (i = 0; i < n; i++) {
+        if (order[i] == costume) {
+            at = i;
+        }
+    }
+    return order[(at + dir + n) % n];
+}
+
+/* A door that comes back with an extra skin that's no longer on offer (the
+ * switch, a file gone) takes the costume it stands on. */
+static void cssCheckExtraCostume(int door)
+{
+    CSSDoor* d = &mnCharSel_803F0DFC.doors[door];
+    if (pc_costume_is_extra(d->costume) &&
+        !cssExtraCostume(icons[d->sel_icon].char_kind, d->costume))
+    {
+        d->costume = pc_costume_base(d->costume);
+        pickUniqueCostume(door);
+    }
+}
+#endif
+
 static inline s32 getHandicapValue(int port)
 {
     s32 hval;
@@ -1737,6 +1787,9 @@ void mnCharSel_8025DB34(u8 arg0)
     {
         u8 final_icon = mnCharSel_803F0DFC.doors[arg0].sel_icon;
         if (final_icon < 0x19U) {
+#ifdef TARGET_PC
+            cssCheckExtraCostume(arg0);
+#endif
             if (mnCharSel_804D6CF5 == 1 ||
                 mnCharSel_804D6CB0->vs.start.rules.is_teams == 0)
             {
@@ -1768,6 +1821,19 @@ void mnCharSel_8025DB34(u8 arg0)
                 }
                 mnCharSel_804D6CB0->vs.start.players[port].color = color;
             }
+#ifdef TARGET_PC
+            /* The portrait is the costume's it stands on, so its name says
+             * which of its skins it is: "Fox +1". */
+            if (pc_costume_is_extra(color)) {
+                int skin = pc_costume_skin(color);
+                color = pc_costume_base(color);
+                if (mnCharSel_803F0E8C[arg0].data->use_tag == 0) {
+                    HSD_SisLib_803A70A0(
+                        mnCharSel_803F0E8C[arg0].data->text, 0, "%s +%d",
+                        gm_80160980(icons[final_icon].char_kind), skin);
+                }
+            }
+#endif
             hud_idx += color * 0x1E;
             mnCharSel_8025D5AC((int) arg0, hud_idx, 0);
         }
@@ -2506,6 +2572,16 @@ void mnCharSel_CostumeChange(int door, u32 input)
         return;
     }
 
+#ifdef TARGET_PC
+    if (input & (HSD_PAD_X | HSD_PAD_Y)) {
+        CSSDoor* d = &mnCharSel_803F0DFC.doors[door];
+        do {
+            d->costume = cssStepCostume(icons[d->sel_icon].char_kind,
+                                        d->costume,
+                                        input & HSD_PAD_X ? 1 : -1);
+        } while (isDuplicateCostume(door));
+    }
+#else
     if (input & HSD_PAD_X) {
         do {
             mnCharSel_803F0DFC.doors[door].costume =
@@ -2526,6 +2602,7 @@ void mnCharSel_CostumeChange(int door, u32 input)
             }
         } while (isDuplicateCostume(door));
     }
+#endif
     if (prev_costume != mnCharSel_803F0DFC.doors[door].costume) {
         mnCharSel_8025DB34(door);
         sfxMove();
