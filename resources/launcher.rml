@@ -7,7 +7,7 @@
 <body class="desktop theme-choose">
   <div id="frame">
     <div id="titlebar">
-      <span id="title">Xelee</span><span id="title-sub">/ Settings</span>
+      <span id="title"></span><span id="title-sub">/ Settings</span>
       <span class="stripes"><span></span><span></span><span></span><span></span><span></span></span>
       <span id="edition"><span id="app-version">v0.1.8-beta</span> &#183; NTSC-U 1.02</span>
     </div>

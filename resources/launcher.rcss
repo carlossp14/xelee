@@ -80,11 +80,20 @@ scrollbarhorizontal { height: 0; }
 #titlebar {
     display: flex;
     align-items: center;
-    height: 58dp;
-    margin: -24dp 0 6dp -6dp;
+    height: 70dp;
+    margin: -24dp 0 4dp -6dp;
     flex-shrink: 0;
 }
-#title, #title-sub {
+/* The Melee XR logo (508x204). */
+#title {
+    display: block;
+    width: 164dp;
+    height: 66dp;
+    margin-right: 8dp;
+    flex-shrink: 0;
+    decorator: image(launcher/logo.png none contain left center);
+}
+#title-sub {
     font-size: 36dp;
     font-weight: bold;
     color: #b8bccb;
@@ -94,7 +103,6 @@ scrollbarhorizontal { height: 0; }
     padding: 0 12dp 0 10dp;
 }
 #title-sub { display: none; color: #d8dbe8; padding-left: 4dp; }
-.in-settings #title { color: #8e92a3; font-size: 26dp; }
 .in-settings #title-sub { display: inline-block; }
 .stripes { display: flex; height: 26dp; margin-left: 2dp; }
 .stripes span {
@@ -484,8 +492,9 @@ input.range sliderarrowdec, input.range sliderarrowinc { width: 0; height: 0; }
 
 @media (max-height: 640dp) {
     body { padding: 12dp 16dp 4dp; }
-    #titlebar { height: 46dp; margin-top: -20dp; }
-    #title, #title-sub { font-size: 28dp; }
+    #titlebar { height: 56dp; margin-top: -20dp; }
+    #title { width: 134dp; height: 54dp; }
+    #title-sub { font-size: 28dp; }
     .plate { height: 72dp; line-height: 76dp; font-size: 28dp; }
     .plate.small { height: 52dp; line-height: 55dp; font-size: 22dp; }
     .row { min-height: 38dp; }
