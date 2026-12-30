@@ -56,9 +56,18 @@ The full text is in [`COPYING`](COPYING).
   Attribution-ShareAlike 4.0 International
   (<https://creativecommons.org/licenses/by-sa/4.0/>). The SVGs are unmodified;
   the data file is a rendering of them. See `assets/button_icons/README.md`.
+- `platforms/android/app/src/main/java/dev/melee/pad/` and `src/pc/pads.cpp`
+  — the wireless GameCube controller. Port code, brought over from the same
+  author's Android ports of Dusklight and Super Smash Bros. Ultimate. The
+  protocol was written from facts published by SDL 3.4.18
+  (`SDL_hidapi_switch2.c`, zlib), BlueRetro (`sw2.c`, Apache-2.0,
+  <https://github.com/darthcloud/BlueRetro>), switch2_controller_research
+  (<https://github.com/ndeadly/switch2_controller_research>) and
+  joycon2android (GPL-3.0, <https://github.com/JoeGeC/joycon2android>), whose
+  measured battery table is in `PadCharge.java`.
 - Dawn, SDL3, nod, RmlUi and the other dependencies are fetched at build time
   under their own licenses.
 
-MIT, zlib, the SIL OFL and CC BY-SA 4.0 (one way, into GPL-3.0) are all
+MIT, zlib, Apache-2.0, the SIL OFL and CC BY-SA 4.0 (one way, into GPL-3.0) are all
 GPL-3.0 compatible, so combining them with
 the port code in section 2 is fine.

@@ -5,6 +5,8 @@
     <uses-feature android:name="android.hardware.vulkan.level" android:version="1" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
 
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
@@ -16,6 +18,14 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <!-- The wireless GameCube controller (dev.melee.pad). Asked for only when
+         the player presses Connect. Until Android 11 a Bluetooth search was
+         counted as location access. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
 
     <application
         android:allowBackup="true"
@@ -55,6 +65,18 @@
                 <data android:pathPattern=".*\\.gcm" />
             </intent-filter>
         </activity>
+
+        <!-- Holds the connection to the wireless GameCube controller, in a
+             process of its own: the launcher's and the game's end with them,
+             and the connection would end too. -->
+        <service
+            android:name="dev.melee.pad.PadService"
+            android:process=":pads"
+            android:exported="false" />
+        <receiver
+            android:name="dev.melee.pad.PadAlarm"
+            android:process=":pads"
+            android:exported="false" />
 
         <!-- Options' Restart now (RestartActivity): in a process of its own,
              to outlive the game's while it starts the game again. -->

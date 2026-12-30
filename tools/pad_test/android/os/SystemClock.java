@@ -1,0 +1,1 @@
+package android.os; public class SystemClock { public static void sleep(long ms){ try{Thread.sleep(ms);}catch(InterruptedException e){} } public static volatile long skip; public static long elapsedRealtime(){return 100000000L+skip+System.nanoTime()/1000000;} }

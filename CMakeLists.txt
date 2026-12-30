@@ -361,6 +361,7 @@ set(PC_SOURCES
         src/pc/pad_promote.c
         src/pc/keyboard.c
         src/pc/pad_rumble.c
+        src/pc/pads.cpp
         src/pc/main.c
         src/pc/misc.c
         src/pc/os.c

@@ -254,6 +254,8 @@ button {
 #status.error { color: #ffc8bc; border-left-color: #f0503a; background-color: #3a0c1070; }
 .note { font-size: 14dp; color: #9da2bb; margin: 12dp 0 0; }
 
+#pad-line { font-size: 15dp; font-weight: bold; color: #ffd84a; margin: 10dp 0 0; }
+
 /* The update notice, desktop only: a gold box over the disc panel. */
 #update-card {
     box-sizing: border-box;
@@ -484,9 +486,7 @@ input.range sliderarrowdec, input.range sliderarrowinc { width: 0; height: 0; }
 
 .aura .no-aura, .mobile .no-mobile { display: none; }
 .desktop .aura-only, .mobile .aura-only { display: none; }
-/* Without Controls the Aura has five categories, pointing at Gameplay:
- * the margins above already stagger them evenly (Online's 4.5%, Launcher's
- * 9% mirror Audio's and Graphics'). */
+.no-pads .android-only { display: none; }
 
 /* ---- Small windows ------------------------------------------------------ */
 

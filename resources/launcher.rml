@@ -46,6 +46,7 @@
           <p id="disc-path" class="path">ISO &#183; GCM &#183; CISO &#183; RVZ</p>
           <div id="status">No disc selected.</div>
           <p id="disc-note" class="note">Drop a disc image here, or use Choose Disc.</p>
+          <p id="pad-line" style="display: none;"></p>
         </div>
       </div>
     </div>
@@ -54,7 +55,7 @@
         <button id="tab-graphics" class="plate small" data-desc="How the game looks."><span>Graphics</span></button>
         <button id="tab-audio" class="plate small" data-desc="Volume, reverb and spatial audio."><span>Audio</span></button>
         <button id="tab-cheats" class="plate small" data-desc="Unlocks, stage hazards and controller fixes."><span>Gameplay</span></button>
-        <button id="tab-controls" class="plate small no-aura" data-desc="The keyboard layout and controller setup."><span>Controls</span></button>
+        <button id="tab-controls" class="plate small" data-desc="Your controller, and the keyboard layout."><span>Controls</span></button>
         <button id="tab-online" class="plate small" data-desc="Your Slippi account and online play."><span>Online</span></button>
         <button id="tab-launcher" class="plate small" data-desc="Settings for the launcher itself."><span>Launcher</span></button>
         <button id="back" class="plate small back" data-desc="Back to the main menu."><span>Back</span></button>
@@ -106,11 +107,17 @@
           <div class="row" data-desc="Put the settings on this page back to how a new install has them."><span class="name">Defaults</span><button id="defaults-cheats" class="value action">Restore</button></div>
         </div>
         <div id="page-controls" class="page">
-          <div class="info no-mobile">
+          <div class="row android-only" data-desc="The Switch 2's wireless GameCube controller, straight over Bluetooth: no other app needed. It is remembered; next time only hold SYNC."><span class="name">GameCube Controller <span id="pad-status" class="detail">Hold SYNC on the controller to connect it.</span></span><button id="pad-connect" class="value action">Connect</button></div>
+          <div class="row android-only" id="pad-battery-row" style="display: none;"><span class="name">Battery</span><span id="pad-battery" class="readout">-</span></div>
+          <div class="info aura-only">
+            <h3>Other controllers</h3>
+            <p>Pair an Xbox or another Bluetooth gamepad in the glasses' own Bluetooth settings.</p>
+          </div>
+          <div class="info no-mobile no-aura">
             <h3>Keyboard</h3>
             <p>WASD / arrows Move &#183; X Attack &#183; Z Special &#183; C / V Jump &#183; Q / E Shield<br/>Tab Grab &#183; Enter Start &#183; IJKL C-stick</p>
           </div>
-          <div class="info">
+          <div class="info no-aura">
             <h3>Controller</h3>
             <p>Remap a gamepad from the in-game menu: press BACK on the pad, or F1, then open Controls. Controllers are only detected once the game is running.</p>
           </div>

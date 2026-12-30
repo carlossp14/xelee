@@ -10,6 +10,7 @@
 #include "net_match.h"
 #include "net.h"
 #include "pc.h"
+#include "pads.h"
 #include "settings.h"
 #include "spatial_audio.h"
 #include "stage_ambience.h"
@@ -387,10 +388,15 @@ constexpr const char* disc_note = "Drop a disc image here, or use Choose Disc.";
 #endif
 /* The XREAL Aura has no controllers: fights need a gamepad. */
 constexpr const char* aura_disc_note =
-    "Use Choose Disc to pick a disc image. Pair a Bluetooth gamepad to fight; "
-    "your hands point, pinch and place the stage.";
+    "Use Choose Disc to pick a disc image. Fights need a controller: a wireless GameCube "
+    "controller (Settings, Controls) or a Bluetooth gamepad paired in the glasses' settings.";
 /* Melee colours the menu frame after the entry under the cursor. */
 constexpr const char* themes[] = {"play", "choose", "verify", "settings", "quit"};
+
+/* Switch Online's GameCube controller: its B is where a gamepad's X is. */
+static bool is_gamecube_pad(SDL_JoystickID id) {
+    return SDL_GetGamepadVendorForID(id) == 0x057e && SDL_GetGamepadProductForID(id) == 0x2073;
+}
 
 /* The launcher's settings categories (launcher.rml); the F1 menu keeps its
  * own, above. */
@@ -434,6 +440,7 @@ class Launcher final : public Rml::EventListener {
     uint32_t last_pending = 0;
     // The settings row holding the focus, lit as Melee lights its options.
     Rml::Element* current_row = nullptr;
+    std::string pad_shown = "-";
     // Where the pointer last moved, so only a real move steers the cursor.
     int pointer_x = -1, pointer_y = -1;
 
@@ -495,6 +502,8 @@ class Launcher final : public Rml::EventListener {
         case 2:
             return {"unlock-all", "frozen-stadium", "free-camera", "ucf", "slippi-fixes",
                 "cstick-1p", "tap-jump", "xr-place", "defaults-cheats"};
+        case 3:
+            return {"pad-connect"};
         case 4:
             return {"auth-sign-in", "auth-sign-out", "auth-email", "auth-password", "net-name",
                 "net-delay"};
@@ -739,6 +748,29 @@ class Launcher final : public Rml::EventListener {
     static std::string xr_resolution_name(int pref) {
         return pref == 0 ? "Dynamic" : std::to_string(pref) + "%";
     }
+    /* The wireless GameCube controller the app connects itself (pads.h): what
+     * its page and the main menu say about it, when that changed. */
+    void refresh_pad() {
+        char line[512];
+        int battery = -1;
+        const int state = pc_pads_status(line, sizeof line, &battery);
+        const std::string now = std::to_string(state) + ' ' + std::to_string(battery) + ' ' + line;
+        if (now == pad_shown)
+            return;
+        pad_shown = now;
+        const std::string charge = battery < 0 ? "" : std::to_string(battery) + "%";
+        text("pad-status", *line ? line : "Hold SYNC on the controller to connect it.");
+        text("pad-connect", state == PC_PADS_SEARCHING ? "Stop" :
+                            state == PC_PADS_CONNECTED ? "Add another" : "Connect");
+        text("pad-battery", charge.empty() ? "Not known yet" : charge);
+        if (auto* e = element("pad-battery-row"))
+            e->SetProperty("display", state == PC_PADS_CONNECTED ? "flex" : "none");
+        text("pad-line", state != PC_PADS_CONNECTED ? "" :
+                         "GameCube Controller connected" +
+                             (charge.empty() ? std::string() : ", battery " + charge));
+        if (auto* e = element("pad-line"))
+            e->SetProperty("display", state == PC_PADS_CONNECTED ? "block" : "none");
+    }
     // Writing a slider's value fires Change; `quiet` keeps that from looping
     // back into another save.
     void refresh_settings() {
@@ -973,6 +1005,10 @@ class Launcher final : public Rml::EventListener {
         controls();
     }
     void action(const std::string& id) {
+        if (id == "pad-connect") {
+            pc_pads_press();
+            return;
+        }
         if (id == "auth-sign-in") {
             slippi_auth.begin(auth_email, auth_password);
             refresh_settings();
@@ -1281,6 +1317,12 @@ public:
         document->SetClass("desktop", false);  // launcher.rml's default
         const char* layout = platform && *platform ? platform : platform_class;
         document->SetClass(layout, true);
+        /* .android-only: the controller the app connects itself (pads.h). */
+#if defined(__ANDROID__)
+        document->SetClass("no-pads", false);
+#else
+        document->SetClass("no-pads", std::strcmp(layout, "aura") != 0);
+#endif
         document->Show();
         text("app-version", pc::get_app_version());
         text("check-status", "Current version: " + pc::get_app_version());
@@ -1410,7 +1452,9 @@ public:
                 cancel = true;
                 break;
             }
+            pc_pads_pump();
             auto* events = aurora_update();
+            refresh_pad();
             /* The sign-in runs on a worker; pick it up here and repaint. */
             if (slippi_auth.poll() && settings)
                 refresh_settings();
@@ -1423,6 +1467,7 @@ public:
                     continue;
                 if (e->sdl.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
                     auto button = e->sdl.gbutton.button;
+                    const bool gamecube = is_gamecube_pad(e->sdl.gbutton.which);
                     if (button == SDL_GAMEPAD_BUTTON_DPAD_DOWN)
                         focus_step(1);
                     else if (button == SDL_GAMEPAD_BUTTON_DPAD_UP)
@@ -1434,7 +1479,7 @@ public:
                     else if (button == SDL_GAMEPAD_BUTTON_SOUTH ||
                              button == SDL_GAMEPAD_BUTTON_START)
                         activate_focus();
-                    else if (button == SDL_GAMEPAD_BUTTON_EAST)
+                    else if (button == (gamecube ? SDL_GAMEPAD_BUTTON_WEST : SDL_GAMEPAD_BUTTON_EAST))
                         back();
                 } else if (e->sdl.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
                     if (e->sdl.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTY) {
@@ -2351,7 +2396,14 @@ public:
             case SDL_GAMEPAD_BUTTON_SOUTH:
                 activate_focus();
                 break;
+            case SDL_GAMEPAD_BUTTON_WEST: /* B on a GameCube controller, whose X is EAST */
+                if (is_gamecube_pad(e.gbutton.which))
+                    toggle();
+                break;
             case SDL_GAMEPAD_BUTTON_EAST:
+                if (!is_gamecube_pad(e.gbutton.which))
+                    toggle();
+                break;
             case SDL_GAMEPAD_BUTTON_START:
                 toggle();
                 break;

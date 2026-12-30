@@ -1,0 +1,1 @@
+package android.app; import android.content.*; public abstract class Service extends Context { public static final int START_NOT_STICKY=2; public Application app; public Context getApplicationContext(){return app;} public void onCreate(){} public void onDestroy(){} public abstract android.os.IBinder onBind(Intent i); public int onStartCommand(Intent i,int f,int id){return 0;} }

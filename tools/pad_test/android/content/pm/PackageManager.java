@@ -1,0 +1,1 @@
+package android.content.pm; public class PackageManager { public static final String FEATURE_BLUETOOTH_LE="x"; public static final int PERMISSION_GRANTED=0; public boolean hasSystemFeature(String s){return true;} }

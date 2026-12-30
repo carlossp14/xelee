@@ -1435,6 +1435,15 @@ void pc_xr_gamepad_added(int instance) {
     }
     SDL_Gamepad* pad = SDL_GetGamepadFromID((SDL_JoystickID)instance);
     const int port = pad != NULL ? SDL_GetGamepadPlayerIndex(pad) : 0;
+    /* A second one of the controllers the app connects itself (pads.h) is
+     * the next player: they reach the game all at once, in their order, and
+     * one switched on in a fight must not take the first one's place. */
+    SDL_Gamepad* first = SDL_GetGamepadFromPlayerIndex(0);
+    if (port > 0 && port < PAD_CHANMAX && first != NULL && first != pad &&
+        SDL_IsJoystickVirtual(SDL_GetGamepadID(first)) &&
+        SDL_IsJoystickVirtual((SDL_JoystickID)instance)) {
+        return;
+    }
     if (port > 0 && port < PAD_CHANMAX) {
         const s32 index = PADGetIndexForPort((u32)port);
         if (index >= 0) {

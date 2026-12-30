@@ -37,6 +37,7 @@ extern void browser_yield(void);
 #include "pc/widescreen.h"
 #include "pc/net.h"
 #include "pc/input_poll.h"
+#include "pc/pads.h"
 #include "pc/slp.h"
 #include "pc/net_chat.h"
 /* gmonlinemode.c (its header pulls in the decomp types) */
@@ -220,6 +221,7 @@ void pc_frame_boundary(void) {
     }
 
     u64 update_started = timing_debug ? SDL_GetTicksNS() : 0;
+    pc_pads_pump();
     const AuroraEvent* event = aurora_update();
     if (timing_debug) {
         u64 elapsed = SDL_GetTicksNS() - update_started;
@@ -425,6 +427,7 @@ void pc_frame_boundary(void) {
         if (begun)
             break;
         update_started = timing_debug ? SDL_GetTicksNS() : 0;
+        pc_pads_pump();
         event = aurora_update();
         if (timing_debug) {
             u64 elapsed = SDL_GetTicksNS() - update_started;

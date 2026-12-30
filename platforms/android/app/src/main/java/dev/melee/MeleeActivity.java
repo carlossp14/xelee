@@ -26,6 +26,8 @@ public class MeleeActivity extends SDLActivity {
     }
 
     private TouchOverlayView mTouchOverlay;
+    /* The wireless GameCube controller; null where the native side has none. */
+    private dev.melee.pad.PadClient mPads;
 
     @Override
     protected void onCreate(android.os.Bundle savedInstanceState) {
@@ -41,6 +43,8 @@ public class MeleeActivity extends SDLActivity {
         }
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         applyImmersiveMode();
+        /* The headset's game never shows the launcher (MeleeXrActivity). */
+        mPads = dev.melee.pad.PadClient.start(this, getClass() != MeleeActivity.class);
 
         mTouchOverlay = new TouchOverlayView(this);
         if (mLayout != null) {
@@ -87,6 +91,9 @@ public class MeleeActivity extends SDLActivity {
             public void run() {
                 if (mTouchOverlay != null) {
                     mTouchOverlay.setLauncherActive(active);
+                }
+                if (mPads != null && MeleeActivity.this.getClass() == MeleeActivity.class) {
+                    mPads.game(!active);
                 }
                 if (active) {
                     requestXrPermissions();
@@ -146,6 +153,9 @@ public class MeleeActivity extends SDLActivity {
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        if (mPads != null && mPads.permissionResult(requestCode, grantResults)) {
+            return;
+        }
         if (requestCode != XR_PERMISSIONS_REQUEST) {
             super.onRequestPermissionsResult(requestCode, permissions, grantResults);
             return;
@@ -333,7 +343,18 @@ public class MeleeActivity extends SDLActivity {
     public static native void nativeDisconnect();
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        if (mPads != null) {
+            mPads.seen(true);
+        }
+    }
+
+    @Override
     protected void onStop() {
+        if (mPads != null) {
+            mPads.seen(false);
+        }
         if (isFinishing()) {
             try {
                 nativeDisconnect();
@@ -344,6 +365,9 @@ public class MeleeActivity extends SDLActivity {
 
     @Override
     protected void onDestroy() {
+        if (mPads != null) {
+            mPads.end();
+        }
         try {
             nativeDisconnect();
         } catch (Throwable ignored) {}

@@ -1,0 +1,1 @@
+package android.bluetooth.le; import android.bluetooth.*; public class ScanResult { final BluetoothDevice d; ScanResult(BluetoothDevice d){this.d=d;} public ScanRecord getScanRecord(){return new ScanRecord();} public BluetoothDevice getDevice(){return d;} public int getRssi(){return -50;} public boolean isConnectable(){return true;} }

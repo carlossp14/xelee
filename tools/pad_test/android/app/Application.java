@@ -1,0 +1,4 @@
+package android.app; import android.content.*; import android.os.Bundle; import java.util.*; public class Application extends Context { public final List<ActivityLifecycleCallbacks> life=new ArrayList<>();
+ public interface ActivityLifecycleCallbacks { void onActivityStarted(Activity a); void onActivityStopped(Activity a); void onActivityCreated(Activity a, Bundle b); void onActivityResumed(Activity a); void onActivityPaused(Activity a); void onActivitySaveInstanceState(Activity a, Bundle b); void onActivityDestroyed(Activity a); }
+ public void registerActivityLifecycleCallbacks(ActivityLifecycleCallbacks c){life.add(c);} public void unregisterActivityLifecycleCallbacks(ActivityLifecycleCallbacks c){life.remove(c);}
+ public static String getProcessName(){ return StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).getCallerClass().getClassLoader().toString(); } }

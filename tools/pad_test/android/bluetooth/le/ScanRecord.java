@@ -1,0 +1,1 @@
+package android.bluetooth.le; public class ScanRecord { public byte[] getManufacturerSpecificData(int c){ byte[] d=new byte[24]; d[0]=1; d[2]=3; d[3]=0x7e; d[4]=5; d[5]=0x73; d[6]=0x20; d[8]=1; d[16]=0xf; return d; } }

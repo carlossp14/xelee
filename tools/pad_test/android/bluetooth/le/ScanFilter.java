@@ -1,0 +1,1 @@
+package android.bluetooth.le; public class ScanFilter { public static class Builder { public Builder setManufacturerData(int c, byte[] b){return this;} public ScanFilter build(){return new ScanFilter();} } }
